@@ -15,14 +15,16 @@ Use **Rename** to change the name shown to other PCs. The host's **Authorized de
 
 Automatic discovery uses mDNS. Some corporate or guest networks and routers isolate devices and block discovery; enter the address manually in that case. On Windows, enabling sharing for the first time may show a Firewall prompt for `musicapp_backend`. Allow access only on **private networks**. The current NSIS installer runs per user without administrator privileges, so it cannot reliably create an inbound rule before the app starts. A future elevated installer could offer an explicit rule limited to the binary, Private profile, and local subnet, then remove it on uninstall. For now, use the Windows prompt. On other systems, check local firewall rules if another PC cannot connect.
 
+When sharing is enabled, the HTTPS listener binds to all IPv4 interfaces so PCs on the available LAN adapters can reach it. This can include VPN and virtual adapters. The server rejects clients whose source address is not a loopback, link-local, or private IPv4 address; catalog and media requests also require a paired device credential. These checks do not replace firewall rules: use a private-network firewall profile, avoid forwarding the port, and stop sharing when you no longer need it.
+
 ## How it works and limitations
 
 - The app's local API remains on `127.0.0.1`. A second HTTPS service opens on the LAN only after **Share library**. It exposes identity and pairing, then catalog, covers, and audio as **read-only** resources. It does not expose imports, downloads, moves, or arbitrary files.
-- The loopback API checks the client address, `Host`, and `Origin` to block requests from untrusted websites and DNS rebinding. Audio and cover paths are resolved and restricted to the library root; symbolic links outside the library are not published.
+- The loopback API checks the client address, `Host`, and `Origin` to block requests from untrusted websites and DNS rebinding. Audio paths are resolved and restricted to regular MP3 files in the library; symbolic links are not served. Playlist covers are restricted to the library root.
 - A self-signed certificate is generated when sharing first starts. The client checks its fingerprint **before sending a pairing code or credential** and pins it for future connections. If the certificate changes, the connection is blocked. Visual comparison during initial pairing matters: the code alone does not protect against an active attacker on the same network.
 - Credentials are random, unique per PC, and revocable. The server stores only their hashes; the client stores its credential in its personal data folder. Do not publish or share `config/network/` files.
 - Audio supports HTTP `Range` requests and passes through the client's local backend. The token is not placed in a URL read by the WebView. Embedded MP3 art and playlist covers appear when available.
-- This version does not copy remote tracks, synchronize playlist changes, or allow Internet access. Remote tracks become unavailable when the host shuts down. Click **Refresh** to reload the catalog.
+- This version does not copy remote tracks, synchronize playlist changes, or offer an Internet streaming feature. Network routing and firewall rules determine whether the listener is reachable beyond the intended LAN. Remote tracks become unavailable when the host shuts down. Click **Refresh** to reload the catalog.
 
 ## Bundled dependencies
 

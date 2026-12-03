@@ -265,16 +265,12 @@ class NetworkManager:
             raise HTTPException(401, "Device not authorized.")
 
     def _media_path(self, playlist, filename):
-        if filename != Path(filename).name or filename in (".", "..") or not filename.lower().endswith(".mp3"):
-            raise HTTPException(400, "Invalid path.")
         try:
-            folder = self.library.root if playlist == "_singles" else self.library.playlist_folder(playlist)
-        except (ValueError, FileNotFoundError):
-            raise HTTPException(404, "Playlist not found.")
-        target = folder / filename
-        if not target.resolve().is_relative_to(self.library.root.resolve()) or not target.is_file():
+            return self.library.track_file(playlist, filename)
+        except ValueError:
+            raise HTTPException(400, "Invalid path.")
+        except FileNotFoundError:
             raise HTTPException(404, "Track not found.")
-        return target
 
     def _make_lan_app(self):
         app = FastAPI(title="ReePlay LAN", docs_url=None, redoc_url=None, openapi_url=None)

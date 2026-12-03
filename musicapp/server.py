@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from .pipeline import ImportManager
 from .network import ConnectRequest, InspectRequest, NetworkManager
-from .storage import Library, prepare_content_layout, safe_name
+from .storage import Library, prepare_content_layout
 from .themes import load_plugin_themes
 
 
@@ -202,19 +202,14 @@ def new_playlist(request: NameRequest):
 
 @app.post("/api/playlists/add")
 def add_to_playlist(request: AddRequest):
-    if request.file != Path(request.file).name or request.playlist != safe_name(request.playlist):
-        raise HTTPException(400, "Invalid path.")
-    source = library.root / request.file
-    target_dir = library.root / request.playlist
-    if not source.is_file() or not (target_dir / ".info").is_file():
-        raise HTTPException(404, "Track or playlist not found.")
-    target = target_dir / source.name
-    if target.exists():
-        raise HTTPException(409, "The track is already in the playlist.")
-    shutil.copy2(source, target)
-    tracks = library.list_playlists()
-    playlist = next(item for item in tracks if item["id"] == request.playlist)
-    library.finish_playlist(target_dir, len(playlist["tracks"]), sum(t["duration"] for t in playlist["tracks"]) / 60)
+    try:
+        library.transfer_track("_singles", request.file, request.playlist, move=False)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+    except FileExistsError as exc:
+        raise HTTPException(409, str(exc))
     return {"ok": True}
 
 
@@ -326,16 +321,12 @@ def start_download(job_id: str):
 def _media_path(playlist: str, filename: str) -> Path:
     filename = unquote(filename)
     playlist = unquote(playlist)
-    if filename != Path(filename).name or playlist not in ("_singles", safe_name(playlist)):
-        raise HTTPException(400, "Invalid path.")
     try:
-        folder = library.root if playlist == "_singles" else library.playlist_folder(playlist)
-    except (ValueError, FileNotFoundError):
+        return library.track_file(playlist, filename)
+    except ValueError:
+        raise HTTPException(400, "Invalid path.")
+    except FileNotFoundError:
         raise HTTPException(404, "Track not found.")
-    file = folder / filename
-    if file.suffix.lower() != ".mp3" or not file.is_file() or file.is_symlink() or not file.resolve().is_relative_to(library.root.resolve()):
-        raise HTTPException(404, "Track not found.")
-    return file
 
 
 @app.get("/api/media/{playlist}/{filename}")

@@ -124,7 +124,7 @@ To run the desktop in development, complete setup and install `requirements-buil
 - **Quality:** yt-dlp selects `bestaudio/best`, and MP3 conversion uses VBR quality `0`, FFmpeg's highest setting. This cannot restore detail missing from the source. It may increase file size and conversion time; existing MP3 files do not change. ZIP preserves the bytes of already downloaded files.
 - **JavaScript runtime:** If yt-dlp reports that Node is missing, check `bundled-tools/node` (`node.exe` on Windows) in the package. During development, run `node --version` in the same terminal. ReePlay enables Node for yt-dlp.
 - **Covers:** If a remote image is unavailable, the audio file remains playable.
-- **LAN:** The router may block mDNS discovery; enter the IP address and port manually. Sharing does not expose the library to the Internet or synchronize files.
+- **LAN:** The router may block mDNS discovery; enter the IP address and port manually. Sharing does not synchronize files. The HTTPS listener uses all IPv4 interfaces while enabled, so firewall and routing rules determine its reachability; see the [local network guide](docs/rete-locale.md#firewall-and-networks).
 
 ## Licenses
 

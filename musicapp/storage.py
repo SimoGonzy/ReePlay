@@ -19,6 +19,19 @@ def _taken(path: Path) -> bool:
     return path.exists() or path.is_symlink()
 
 
+def _replace_file(path: Path, data: bytes) -> None:
+    """Replace a library file without writing through an existing link."""
+    if path.is_symlink():
+        raise ValueError("Invalid library file.")
+    temporary = path.with_name(f".{uuid.uuid4().hex}.tmp")
+    try:
+        with temporary.open("xb") as output:
+            output.write(data)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def _unused_path(folder: Path, name: str, reserved: set[Path] | None = None) -> Path:
     reserved = reserved or set()
     candidate = folder / name
@@ -77,6 +90,17 @@ class Library:
         if not (folder / ".info").is_file():
             raise FileNotFoundError("Playlist not found.")
         return folder
+
+    def track_file(self, playlist: str, filename: str) -> Path:
+        """Resolve an MP3 from the library without following filesystem links."""
+        if (filename != Path(filename).name or any(char in filename for char in ("/", "\\", "\x00"))
+                or filename in (".", "..") or not filename.lower().endswith(".mp3")):
+            raise ValueError("Invalid track.")
+        folder = self.root if playlist == "_singles" else self.playlist_folder(playlist)
+        path = folder / filename
+        if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(self.root.resolve()):
+            raise FileNotFoundError("Track not found.")
+        return path
 
     def delete_playlist(self, playlist: str, keep_tracks: bool = True) -> None:
         """Remove a playlist, optionally moving its MP3s to single tracks first."""
@@ -137,7 +161,7 @@ class Library:
         info_file = folder / ".info"
         info = json.loads(info_file.read_text(encoding="utf-8"))
         info["titolo"] = title.strip()[:120]
-        info_file.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+        _replace_file(info_file, json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
 
     def set_playlist_cover(self, playlist: str, data: bytes) -> None:
         folder = self.playlist_folder(playlist)
@@ -152,7 +176,7 @@ class Library:
         else:
             raise ValueError("PNG, JPEG, and WebP images are supported.")
         target = folder / f"cover{suffix}"
-        target.write_bytes(data)
+        _replace_file(target, data)
         for old in folder.glob("cover.*"):
             if old != target and old.suffix.lower() in (".png", ".jpg", ".webp"):
                 old.unlink()
@@ -166,29 +190,37 @@ class Library:
         raise FileNotFoundError("Cover not found.")
 
     def transfer_track(self, source_playlist: str, filename: str, destination_playlist: str, move: bool) -> None:
-        if filename != Path(filename).name or not filename.lower().endswith(".mp3"):
-            raise ValueError("Invalid track.")
         if source_playlist == destination_playlist:
             raise ValueError("Choose a different destination.")
+        source = self.track_file(source_playlist, filename)
         source_folder = self.root if source_playlist == "_singles" else self.playlist_folder(source_playlist)
         destination_folder = self.root if destination_playlist == "_singles" else self.playlist_folder(destination_playlist)
-        source = source_folder / filename
         destination = destination_folder / filename
-        if not source.is_file():
-            raise FileNotFoundError("Track not found.")
-        if destination.exists():
+        if destination.exists() or destination.is_symlink():
             raise FileExistsError("The track is already at the destination.")
+        created = False
+        try:
+            with source.open("rb") as input_file:
+                with destination.open("xb") as output_file:
+                    created = True
+                    shutil.copyfileobj(input_file, output_file)
+        except Exception:
+            if created:
+                destination.unlink(missing_ok=True)
+            raise
         if move:
-            shutil.move(source, destination)
-        else:
-            shutil.copy2(source, destination)
+            source.unlink()
         for folder in {source_folder, destination_folder}:
             if folder != self.root:
-                tracks = [self._track(path, folder.name) for path in folder.glob("*.mp3")]
+                tracks = [self._track(path, folder.name) for path in folder.glob("*.mp3")
+                          if not path.is_symlink() and path.is_file()
+                          and path.resolve().is_relative_to(self.root.resolve())]
                 self.finish_playlist(folder, len(tracks), sum(track["duration"] for track in tracks) / 60)
 
     def finish_playlist(self, folder: Path, count: int, minutes: float, spotify_link: str | None = None) -> None:
         file = folder / ".info"
+        if folder.is_symlink() or folder.resolve().parent != self.root.resolve() or file.is_symlink():
+            raise ValueError("Invalid playlist.")
         old = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
         data = {
             "titolo": old.get("titolo") or folder.name,
@@ -196,12 +228,14 @@ class Library:
             "lunghezza_minuti": round(minutes, 2),
             "link_spotify": old.get("link_spotify", "") if spotify_link is None else spotify_link,
         }
-        file.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _replace_file(file, json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
 
     def list_playlists(self) -> list[dict]:
         result = []
         for folder in sorted(self.root.iterdir(), key=lambda p: p.name.lower()):
-            if folder.is_symlink() or not folder.is_dir() or (folder / ".info").is_symlink() or not (folder / ".info").exists():
+            if (folder.is_symlink() or not folder.is_dir() or folder.resolve().parent != self.root.resolve()
+                    or folder.name != safe_name(folder.name) or folder.name == "_singles"
+                    or (folder / ".info").is_symlink() or not (folder / ".info").exists()):
                 continue
             try:
                 data = json.loads((folder / ".info").read_text(encoding="utf-8"))
