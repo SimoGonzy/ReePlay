@@ -47,8 +47,5 @@ dist-linux/
 dist-release/
 /INSTALLER/
 tests/
-docs/superpowers/
 config/
-.agents/
-.codex/
 /docs/releases/

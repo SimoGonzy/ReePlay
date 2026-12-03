@@ -25,6 +25,5 @@ dist-linux
 INSTALLER
 config
 themes/plugins
-docs/superpowers
 *.pyc
 *.log
