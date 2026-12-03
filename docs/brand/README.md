@@ -4,7 +4,7 @@ The supplied brand artwork is a white **ReePlay** wordmark on black, with four b
 
 <img src="../../frontend/public/images/reeplay-wordmark.svg" alt="ReePlay logo" width="320">
 
-The full wordmark is `frontend/public/images/reeplay-wordmark.svg`, and `frontend/app-icon.svg` is the icon source. Icons in `frontend/src-tauri/icons` are generated from the latter. To regenerate them, run `cd frontend` and `npx tauri icon app-icon.svg`.
+The full wordmark is `frontend/public/images/reeplay-wordmark.svg`, an exact copy of `logos/default/Asset-2.svg`. The supplied `logos/` folder also contains transparent white, minimal, and blurred variants in SVG and PNG sizes. `frontend/app-icon.svg` is the square adaptation used for the desktop icon. Icons in `frontend/src-tauri/icons` are generated from the latter. To regenerate them, run `cd frontend` and `npx tauri icon app-icon.svg`. Keep the original artwork in `logos/` when changing the interface or installer branding.
 
 The default theme is **Dark**. Optional **Graphite 90** evokes 1990s audio players and tech software: graphite chassis, turquoise display, amber indicators, and raised buttons.
 

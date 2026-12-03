@@ -4,6 +4,8 @@
 
 **Desktop music player for Windows and Linux.** Organize local tracks, import public playlists, listen offline, and share your library with other computers on the same network. The interface is built with React and TypeScript inside a Tauri window; the local engine uses Python. No ReePlay account or database is required.
 
+Current release: **0.5.0**.
+
 ![Illustrative Vaporwave theme preview with sample tracks](docs/theme-previews/vaporwave.png)
 
 > This repository contains the **source code**. Local installer copies are stored in `INSTALLER/Windows` and `INSTALLER/Linux`. The binaries are excluded from Git because they exceed the file size limit; publish them as assets of a [GitHub Release](https://github.com/SimoGonzy/ReePlay/releases). Theme previews use sample data.
@@ -13,6 +15,7 @@
 - **Import:** Paste a link to a public Spotify track, album, or playlist, or a YouTube video or playlist. ReePlay reads the track list, searches for matches on YouTube, and shows how many it found **before** downloading. Public Spotify pages are read without an account; this method may break if Spotify changes its website.
 - **Download and playback:** yt-dlp and FFmpeg create MP3 files with title, artist, album, and cover art when available. Downloads continue in the background while you use the app. Saved files play offline.
 - **Playlists:** Create playlists, change their names and covers, and move or copy tracks between playlists. You can delete a playlist while **keeping its tracks** in the Library, or delete its folder and files too.
+- **Playback modes:** The player bar has **Shuffle** and **Loop** buttons. Shuffle plays every track in the current collection once in a random order. Loop starts that collection again after its last track. With Loop off, playback stops at the end. Opening another view does not change the playing collection; selecting a different playlist to play does. The audible track is highlighted in the Library and its playlist, and the highlight clears when playback pauses or stops.
 - **ZIP sharing:** The **Share ZIP** button creates an archive containing MP3 files, `.info` metadata, and the cover. It uses ZIP_STORED, so MP3 files are neither re-encoded nor altered. The app shows the path of the archive in `content/share`.
 - **Receiving a ZIP:** On another PC, extract the archive's folder into `content/library` to make the playlist appear in ReePlay. The [playlist sharing guide](docs/condivisione-playlist.md) explains the steps and what happens when you delete a playlist.
 - **Local network:** Another PC running ReePlay can stream your library after pairing with a code and verifying the certificate fingerprint. Sharing must be enabled at each launch.
@@ -36,7 +39,7 @@ On Windows, enabling **Local Network** for the first time may trigger a Firewall
 
 1. Paste a link in the top bar and click **Import**.
 2. Review the preview and click **Download**. The **Imports** panel shows results, progress, and errors while you continue using the app.
-3. Open **Library** or a playlist. Search is available within the open collection. The player supports skipping, seeking, volume, repeat, and shuffle.
+3. Open **Library** or a playlist. Search is available within the open collection. Use the crossed arrows in the player bar to toggle **Shuffle** and the circular arrows to toggle **Loop**. An active button is highlighted. The player also supports skipping, seeking, and volume.
 4. Use **+** to create an empty playlist and **Edit** to change its name and cover. A track's row menu lets you move or copy it, including into a new playlist.
 5. In a playlist, click **Share ZIP** to create an archive to transfer as you wish. Use **Delete** to choose whether to keep its tracks.
 6. To listen from another PC, follow the [local network guide](docs/rete-locale.md#connecting-two-pcs).
@@ -89,6 +92,7 @@ musicapp/                    API, files, imports, and LAN
 frontend/src/               React, TypeScript, themes, and player
 frontend/src-tauri/         Desktop window and installers
 frontend/public/images/     Theme illustrations
+logos/                      Original ReePlay brand artwork (SVG and PNG)
 packaging/                   Linux packaging
 scripts/                     Setup and build
 themes/examples/             Example JSON themes

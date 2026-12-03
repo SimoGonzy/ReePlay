@@ -1,7 +1,7 @@
 {
   "name": "musicapp-desktop",
   "private": true,
-  "version": "0.4.3",
+  "version": "0.5.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -13,7 +13,7 @@
     "desktop:build": "node scripts/prepare-windows-tools.mjs && node scripts/prepare-linux-tools.mjs && tauri build"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-shell": "^2.6.0",
     "@vitejs/plugin-react": "^5.0.0",
     "lucide-react": "^0.468.0",
@@ -22,7 +22,7 @@
     "vite": "^6.0.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.6",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2"

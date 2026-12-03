@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-package=${1:-/artifacts/ReePlay_0.4.3_amd64.deb}
+package=${1:-/artifacts/ReePlay_0.5.0_amd64.deb}
 install_root=$(mktemp -d)
 trap 'kill "$backend_pid" 2>/dev/null || true; rm -rf "$install_root"' EXIT HUP INT TERM
 dpkg-deb -x "$package" "$install_root"

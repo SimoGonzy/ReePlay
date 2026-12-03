@@ -139,3 +139,11 @@
 :root[data-theme=aero] .network-panel{background:linear-gradient(160deg,#ffffffc7,#bdf3f2a6);box-shadow:inset 0 1px #fff,0 8px 22px #1785a748;backdrop-filter:blur(10px)}:root[data-theme=sunset] .network-panel{background:linear-gradient(135deg,#24142d,#1d1329);box-shadow:0 9px 30px #07010d55}
 .network-other-addresses{margin:5px 0 15px 15px;color:var(--muted);font-size:12px}.network-other-addresses summary{cursor:pointer}.network-other-addresses span{display:block;padding:3px 0 0 12px}
 @media(max-width:700px){.network-panel{padding:14px}.network-panel-head{flex-wrap:wrap}.network-panel-head>div:nth-child(2){flex:1}.network-panel-head>button{margin-left:59px}.network-sharing{margin-left:0}.network-manual>svg{display:none}}
+/* Shuffle and loop are persistent playback modes, with a visible pressed state. */
+.transport .mode-button{position:relative;width:32px;height:32px;border-radius:8px;color:var(--muted)}
+.transport .mode-button:hover{background:var(--selected);color:var(--text)}
+.transport .mode-button.active{background:var(--selected);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.transport .mode-button.active::after{content:"";position:absolute;bottom:2px;left:50%;width:4px;height:4px;border-radius:50%;background:var(--accent);transform:translateX(-50%)}
+/* Mark the audible track in the Library and playlist lists across every theme. */
+:root[data-theme] .track-table .track-row.is-playing{background:color-mix(in srgb,var(--accent) 20%,var(--surface));box-shadow:inset 3px 0 var(--accent)}
+:root[data-theme] .track-table .track-row.is-playing .number,:root[data-theme] .track-table .track-row.is-playing .track-title button{color:var(--accent)}
