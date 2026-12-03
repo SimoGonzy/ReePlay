@@ -4,11 +4,11 @@
 
 **Desktop music player for Windows and Linux.** Organize local tracks, import public playlists, listen offline, and share your library with other computers on the same network. The interface is built with React and TypeScript inside a Tauri window; the local engine uses Python. No ReePlay account or database is required.
 
-Current release: **0.5.0**.
+Current release: **0.5.1**. Read the [release notes](docs/releases/v0.5.1.md).
 
 ![Illustrative Vaporwave theme preview with sample tracks](docs/theme-previews/vaporwave.png)
 
-> This repository contains the **source code**. Local installer copies are stored in `INSTALLER/Windows` and `INSTALLER/Linux`. The binaries are excluded from Git because they exceed the file size limit; publish them as assets of a [GitHub Release](https://github.com/SimoGonzy/ReePlay/releases). Theme previews use sample data.
+> This repository contains the **source code and documentation**. Download installers and checksums from [GitHub Releases](https://github.com/SimoGonzy/ReePlay/releases). Theme previews use sample data.
 
 ## Features
 
@@ -27,9 +27,9 @@ ReePlay is independent of Spotify, YouTube, and yt-dlp. A Spotify link identifie
 
 | System                        | Package                                                         | Launch                                                                                                                                                                                                            |
 | ----------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows x64                   | NSIS `.exe` installer from `INSTALLER/Windows` or a Release | Install and launch **ReePlay** from the Start menu.                                                                                                                                                         |
-| Debian/Ubuntu x64             | `.deb` from `INSTALLER/Linux` or a Release                  | Run `sudo apt install ./ReePlay_*.deb`, then use the application menu or `reeplay`. If APT returns `404`, run `sudo apt update` and try again.                                                            |
-| Other Linux x64 distributions | `.AppImage` from `INSTALLER/Linux` or a Release             | Run `chmod +x ReePlay_*.AppImage`, then launch the file. To add a command and menu icon, keep the AppImage, `ReePlay.png`, and `install-appimage.sh` in the same folder and run `sh install-appimage.sh`. |
+| Windows x64                   | NSIS `.exe` installer from GitHub Releases | Install and launch **ReePlay** from the Start menu.                                                                                                                                                         |
+| Debian/Ubuntu x64             | `.deb` from GitHub Releases                  | Run `sudo apt install ./ReePlay_*.deb`, then use the application menu or `reeplay`. If APT returns `404`, run `sudo apt update` and try again.                                                            |
+| Other Linux x64 distributions | `.AppImage` from GitHub Releases             | Run `chmod +x ReePlay_*.AppImage`, then launch the file. To add a command and menu icon, download `ReePlay.png` and `install-appimage.sh` from the same Release, keep all three files together, and run `sh install-appimage.sh`. |
 
 Packages built with this repository's scripts include **Python, yt-dlp, Node.js, FFmpeg, FFprobe**, and the libraries needed for local network sharing. End users do not need to install these separately. The `.deb` installs the system graphics libraries required by Tauri; the AppImage may require FUSE. An Internet connection is needed to search for and download new tracks.
 
@@ -101,7 +101,7 @@ docs/                        Guides and previews
 backend_entry.py             Packaged Python engine entry point
 ```
 
-On Windows, run `scripts\setup-windows.bat` and `scripts\build-windows.bat`. On Linux, run `sh scripts/setup-linux.sh` and `sh scripts/build-linux.sh`. On Windows with Docker Desktop for Linux, run `powershell -ExecutionPolicy Bypass -File scripts/build-linux-docker.ps1`. Installers are produced in `frontend/src-tauri/target/release/bundle/` or, with Docker, `dist-linux/`. Builds download external tools with verified SHA-256 hashes; see [provenance and licenses](docs/third-party-binaries.md).
+On Windows, run `scripts\setup-windows.bat` and `scripts\build-windows.bat`. On Linux, run `sh scripts/setup-linux.sh` and `sh scripts/build-linux.sh`. On Windows with Docker Desktop for Linux, run `powershell -ExecutionPolicy Bypass -File scripts/build-linux-docker.ps1`. Installers are produced in `frontend/src-tauri/target/release/bundle/` or, with Docker, `dist-linux/`. Stage the packages and `SHA256SUMS.txt` locally in `dist-release/` for upload to GitHub Releases; that staging directory is excluded from Git. Builds download external tools with verified SHA-256 hashes; see [provenance and licenses](docs/third-party-binaries.md).
 
 To check the frontend after cloning:
 
