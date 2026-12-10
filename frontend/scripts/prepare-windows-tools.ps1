@@ -34,8 +34,8 @@ function Copy-ZipEntry($entry, $destination) {
 
 $nodeUrl = 'https://nodejs.org/dist/v24.16.0/node-v24.16.0-win-x64.zip'
 $nodeArchive = Get-VerifiedArchive 'node-v24.16.0-win-x64.zip' $nodeUrl 'EDACA9BD58EC8E92037DAC4E877D52F6B8F430B81C18B57E264B4E2FB111CD56'
-$ffmpegUrl = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-18-12-39/ffmpeg-n9.0.2-57-gd838f9f9ae-win64-lgpl-shared-9.0.zip'
-$ffmpegArchive = Get-VerifiedArchive 'ffmpeg-n9.0.2-win64-lgpl-shared.zip' $ffmpegUrl 'A1725F7FDE34E20B05CB776CFE7E83A14221A247EA67C2F513E1E0492C13796B'
+$ffmpegUrl = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-08-12-40/ffmpeg-n9.1-15-gf808c539ae-win64-lgpl-shared-9.1.zip'
+$ffmpegArchive = Get-VerifiedArchive 'ffmpeg-n9.1-15-gf808c539ae-win64-lgpl-shared-9.1.zip' $ffmpegUrl '72DE42F51F1010389E26B61E3691C322A8C04350065FABE1E8A26496E114C95D'
 
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -61,7 +61,7 @@ finally { $zip.Dispose() }
 
 $manifest = [ordered]@{
     node = [ordered]@{ version = '24.16.0'; source = $nodeUrl }
-    ffmpeg = [ordered]@{ version = '9.0.2-57-gd838f9f9ae'; source = $ffmpegUrl; license = 'LGPL-3.0' }
+    ffmpeg = [ordered]@{ version = '9.1-15-gf808c539ae'; source = $ffmpegUrl; license = 'LGPL-3.0' }
 }
 $manifest | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $tools 'manifest.json') -Encoding UTF8
 Write-Host "Bundled download tools ready in $tools"

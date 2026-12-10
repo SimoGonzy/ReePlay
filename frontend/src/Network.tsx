@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Check, CircleAlert, Computer, Headphones, Link2, Music2, Play, RefreshCw, Search, ShieldCheck, Wifi, WifiOff } from 'lucide-react'
+import { Check, CircleAlert, Computer, Headphones, Link2, ListPlus, Music2, Play, RefreshCw, Search, ShieldCheck, Volume2, Wifi, WifiOff } from 'lucide-react'
 import { api, apiUrl, errorMessage } from './backend'
+import RemotePlaybackPanel, { type PlaybackStatus, type RemoteControlAction } from './RemotePlaybackPanel'
 import { trackKey, trackUrl } from './tracks'
 import type { Library, Track } from './types'
 
 interface Peer { id: string; name: string; host: string; port: number }
 interface Candidate extends Peer { fingerprint: string }
-interface NetworkStatus { enabled: boolean; port: number | null; name: string; addresses: string[]; fingerprint: string | null; code: string | null; clients: { id: string; name: string }[]; peers: Peer[] }
+interface NetworkStatus { enabled: boolean; port: number | null; name: string; addresses: string[]; fingerprint: string | null; code: string | null; allow_controls: boolean; clients: { id: string; name: string }[]; peers: Peer[] }
 const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 const time = (seconds: number): string => `${Math.floor((seconds || 0) / 60)}:${String(Math.floor((seconds || 0) % 60)).padStart(2, '0')}`
 const fingerprint = (value: string): string => value.match(/.{1,8}/g)?.join(' ') || value
@@ -17,7 +18,7 @@ function RemoteCover({ track }: { track: Track }) {
   return <div className="cover">{failed ? <Music2 size={18} /> : <img src={trackUrl(track, 'art')} alt="" loading="lazy" onError={() => setFailed(true)} />}</div>
 }
 
-export default function Network({ onPlay, onRemoteTracks }: { onPlay: (track: Track, selection: string) => void; onRemoteTracks: (tracks: Track[]) => void }) {
+export default function Network({ onPlay, onQueue, onRemoteTracks, activeTrack, isPlaying }: { onPlay: (track: Track, selection: string) => void; onQueue: (track: Track) => void; onRemoteTracks: (tracks: Track[]) => void; activeTrack: Track | null; isPlaying: boolean }) {
   const [status, setStatus] = useState<NetworkStatus | null>(null)
   const [devices, setDevices] = useState<Candidate[]>([])
   const [host, setHost] = useState('')
@@ -27,6 +28,8 @@ export default function Network({ onPlay, onRemoteTracks }: { onPlay: (track: Tr
   const [verified, setVerified] = useState(false)
   const [openPeer, setOpenPeer] = useState<Peer | null>(null)
   const [remoteLibrary, setRemoteLibrary] = useState<Library | null>(null)
+  const [remotePlayback, setRemotePlayback] = useState<PlaybackStatus | null>(null)
+  const [playbackError, setPlaybackError] = useState('')
   const [selectedPlaylist, setSelectedPlaylist] = useState('all')
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState('')
@@ -38,6 +41,13 @@ export default function Network({ onPlay, onRemoteTracks }: { onPlay: (track: Tr
     const timer = setInterval(() => { void refresh().catch(() => undefined) }, 5000)
     return () => clearInterval(timer)
   }, [])
+  useEffect(() => {
+    if (!openPeer) return
+    const read = () => { void api<PlaybackStatus>(`/api/network/peers/${encodeURIComponent(openPeer.id)}/playback`).then(data => { setRemotePlayback(data); setPlaybackError('') }).catch(e => { setRemotePlayback(null); setPlaybackError(errorMessage(e)) }) }
+    read()
+    const timer = setInterval(read, 3000)
+    return () => clearInterval(timer)
+  }, [openPeer?.id])
 
   async function action(name: string, run: () => Promise<void>) {
     setBusy(name); setError('')
@@ -61,14 +71,18 @@ export default function Network({ onPlay, onRemoteTracks }: { onPlay: (track: Tr
     await refresh(); await open(peer)
   })
   const open = async (peer: Peer) => {
-    setOpenPeer(peer); setRemoteLibrary(null); setSelectedPlaylist('all'); setQuery('')
+    setOpenPeer(peer); setRemoteLibrary(null); setRemotePlayback(null); setPlaybackError(''); setSelectedPlaylist('all'); setQuery('')
     const catalog = await api<Library>(`/api/network/peers/${encodeURIComponent(peer.id)}/library`)
     const marked = { playlists: catalog.playlists.map(item => ({ ...item, tracks: item.tracks.map(track => ({ ...track, remote: peer.id })) })), singles: catalog.singles.map(track => ({ ...track, remote: peer.id })) }
     setRemoteLibrary(marked)
     onRemoteTracks([...marked.singles, ...marked.playlists.flatMap(item => item.tracks)])
   }
+  const control = (actionName: RemoteControlAction, value?: number) => action('control', async () => {
+    if (!openPeer) return
+    await api(`/api/network/peers/${encodeURIComponent(openPeer.id)}/control`, json({ action: actionName, value }))
+  })
   const tracks = useMemo(() => remoteLibrary
-    ? selectedPlaylist === 'all' ? [...remoteLibrary.singles, ...remoteLibrary.playlists.flatMap(item => item.tracks)]
+    ? selectedPlaylist === 'all' ? remoteLibrary.singles
       : remoteLibrary.playlists.find(item => item.id === selectedPlaylist)?.tracks || []
     : [], [remoteLibrary, selectedPlaylist])
   const filtered = tracks.filter(track => `${track.title} ${track.artist}`.toLowerCase().includes(query.toLowerCase()))
@@ -76,8 +90,9 @@ export default function Network({ onPlay, onRemoteTracks }: { onPlay: (track: Tr
   return <div className="network-page">
     <div className="network-heading"><span className="eyebrow">MUSIC ACROSS COMPUTERS</span><h1>Local Network</h1><p>Listen to libraries on PCs connected to the same network. Tracks stay on the computer sharing them.</p></div>
     {error && <div className="network-alert"><CircleAlert size={17} />{error}<button onClick={() => setError('')} aria-label="Close">×</button></div>}
+    {openPeer && <section className="network-panel network-library"><div className="network-panel-head"><div className="network-symbol"><Headphones size={24} /></div><div><span className="eyebrow">ON THE NETWORK · {openPeer.name}</span><h2>{openPeer.name}'s player</h2><p>{remoteLibrary ? `${tracks.length} tracks available to stream` : busy === 'open' || busy === 'reload' || busy === 'connect' ? 'Loading library…' : 'Library unavailable. Select Refresh.'}</p></div><button className="secondary" disabled={!!busy} onClick={() => action('reload', () => open(openPeer))}><RefreshCw size={16} /> Refresh</button></div><RemotePlaybackPanel peerId={openPeer.id} peerName={openPeer.name} status={remotePlayback} error={playbackError} busy={!!busy} onControl={control} /><details className="network-browse"><summary>Listen on this PC · Browse shared library</summary>{remoteLibrary && <><div className="network-playlists"><button className={selectedPlaylist === 'all' ? 'selected' : ''} onClick={() => setSelectedPlaylist('all')}>All tracks</button>{remoteLibrary.playlists.map(item => <button className={selectedPlaylist === item.id ? 'selected' : ''} key={item.id} onClick={() => setSelectedPlaylist(item.id)}>{item.cover_version ? <img src={apiUrl(`/api/network/peers/${encodeURIComponent(openPeer.id)}/cover/${encodeURIComponent(item.id)}`)} alt="" /> : <Music2 size={18} />}{item.titolo}</button>)}</div><label className="search network-search"><Search size={18} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search tracks or artists" /></label>{filtered.length ? <div className="track-table"><div className="track-head"><span>#</span><span>Title</span><span>Artist</span><span>Duration</span><span>Availability</span><span /></div>{filtered.map((track, index) => { const playingHere = isPlaying && !!activeTrack && trackKey(activeTrack) === trackKey(track); return <div className={`track-row ${playingHere ? 'is-playing' : ''}`} key={trackKey(track)} aria-current={playingHere ? 'true' : undefined} onDoubleClick={() => onPlay(track, selectedPlaylist)}><span className="number">{playingHere ? <Volume2 size={16} aria-label="Now playing" /> : index + 1}</span><div className="track-title"><RemoteCover track={track} /><button onClick={() => onPlay(track, selectedPlaylist)}>{track.title}</button></div><span className="artist">{track.artist || '—'}</span><span>{time(track.duration)}</span><span className="available"><Check size={15} /> On network</span><span className="row-actions"><button className="row-action" onClick={() => onQueue(track)} aria-label={`Add ${track.title} to queue`} title="Add to queue"><ListPlus size={17} /></button><button className="row-action" onClick={() => onPlay(track, selectedPlaylist)} aria-label={`Play ${track.title}`}><Play size={16} /></button></span></div> })}</div> : <p className="network-hint">No tracks in this selection.</p>}</>}</details></section>}
     <section className="network-panel"><div className="network-panel-head"><div className="network-symbol"><Computer size={24} /></div><div><h2>This PC</h2><p>{status?.name || 'Loading…'}</p></div><button className="network-text-button" disabled={!status || !!busy} onClick={rename}>Rename</button><button className={status?.enabled ? 'secondary' : 'primary'} disabled={!status || !!busy} onClick={() => action('share', async () => setStatus(await api<NetworkStatus>(status?.enabled ? '/api/network/stop' : '/api/network/start', { method: 'POST' })))}>{status?.enabled ? <><WifiOff size={16} /> Stop sharing</> : <><Wifi size={16} /> Share library</>}</button></div>
-      {status?.enabled ? <div className="network-sharing"><p><span className="status-dot" /> Library shared · {status.addresses[0] ? `${status.addresses[0]}:${status.port}` : `port ${status.port}`}</p>{status.addresses.length > 1 && <details className="network-other-addresses"><summary>Other network addresses</summary>{status.addresses.slice(1).map(address => <span key={address}>{address}:{status.port}</span>)}</details>}<div className="network-pair"><button className="secondary" disabled={!!busy} onClick={() => action('code', async () => setStatus(await api<NetworkStatus>('/api/network/code', { method: 'POST' })))}>Generate pairing code</button>{status.code && <strong className="pair-code">{status.code} <small>valid for 5 minutes, one use</small></strong>}</div><p className="network-fingerprint"><ShieldCheck size={16} /> Fingerprint to compare on the other PC: <code>{fingerprint(status.fingerprint || '')}</code></p>{status.clients.length > 0 && <div className="network-clients"><h3>Authorized devices</h3>{status.clients.map(client => <div key={client.id}><span>{client.name}</span><button onClick={() => action('revoke', async () => setStatus(await api<NetworkStatus>(`/api/network/clients/${encodeURIComponent(client.id)}`, { method: 'DELETE' })))}>Revoke</button></div>)}</div>}</div> : <p className="network-hint">Your library is private. Turn on sharing only when you want to listen from another PC.</p>}
+      {status?.enabled ? <div className="network-sharing"><p><span className="status-dot" /> Library shared · {status.addresses[0] ? `${status.addresses[0]}:${status.port}` : `port ${status.port}`}</p>{status.addresses.length > 1 && <details className="network-other-addresses"><summary>Other network addresses</summary>{status.addresses.slice(1).map(address => <span key={address}>{address}:{status.port}</span>)}</details>}<label className="network-control-permission"><input type="checkbox" checked={status.allow_controls} onChange={event => { const enabled = event.target.checked; void action('controls', async () => setStatus(await api<NetworkStatus>('/api/network/controls', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }) }))) }} /> Allow paired computers to control playback</label><div className="network-pair"><button className="secondary" disabled={!!busy} onClick={() => action('code', async () => setStatus(await api<NetworkStatus>('/api/network/code', { method: 'POST' })))}>Generate pairing code</button>{status.code && <strong className="pair-code">{status.code} <small>valid for 5 minutes, one use</small></strong>}</div><p className="network-fingerprint"><ShieldCheck size={16} /> Fingerprint to compare on the other PC: <code>{fingerprint(status.fingerprint || '')}</code></p>{status.clients.length > 0 && <div className="network-clients"><h3>Authorized devices</h3>{status.clients.map(client => <div key={client.id}><span>{client.name}</span><button onClick={() => action('revoke', async () => setStatus(await api<NetworkStatus>(`/api/network/clients/${encodeURIComponent(client.id)}`, { method: 'DELETE' })))}>Revoke</button></div>)}</div>}</div> : <p className="network-hint">Your library is private. Turn on sharing only when you want to listen from another PC.</p>}
     </section>
 
     <section className="network-panel"><div className="network-panel-head"><div className="network-symbol"><Wifi size={24} /></div><div><h2>Computers on the network</h2><p>Open a paired PC or search for one nearby.</p></div><button className="secondary" disabled={!!busy} onClick={discover}><RefreshCw size={16} /> {busy === 'discover' ? 'Searching…' : 'Search'}</button></div>
@@ -87,6 +102,5 @@ export default function Network({ onPlay, onRemoteTracks }: { onPlay: (track: Tr
 
     {candidate && <section className="network-panel network-confirm"><h2>Pair with {candidate.name}</h2><p>Compare this fingerprint with the one shown in the sharing PC's Local Network section.</p><code>{fingerprint(candidate.fingerprint)}</code><label className="network-checkbox"><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} /> The fingerprints match</label><label className="network-code-input">Code shown on the other PC<input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="000000" /></label><div className="network-confirm-actions"><button className="primary" disabled={!verified || code.length !== 6 || !!busy} onClick={connect}>Pair PC</button><button className="secondary" onClick={() => setCandidate(null)}>Cancel</button></div></section>}
 
-    {openPeer && <section className="network-panel network-library"><div className="network-panel-head"><div className="network-symbol"><Headphones size={24} /></div><div><span className="eyebrow">ON THE NETWORK · {openPeer.name}</span><h2>{openPeer.name}'s music</h2><p>{remoteLibrary ? `${tracks.length} tracks available` : busy === 'open' || busy === 'reload' || busy === 'connect' ? 'Loading library…' : 'Library unavailable. Select Refresh.'}</p></div><button className="secondary" disabled={!!busy} onClick={() => action('reload', () => open(openPeer))}><RefreshCw size={16} /> Refresh</button></div>{remoteLibrary && <><div className="network-playlists"><button className={selectedPlaylist === 'all' ? 'selected' : ''} onClick={() => setSelectedPlaylist('all')}>All tracks</button>{remoteLibrary.playlists.map(item => <button className={selectedPlaylist === item.id ? 'selected' : ''} key={item.id} onClick={() => setSelectedPlaylist(item.id)}>{item.cover_version ? <img src={apiUrl(`/api/network/peers/${encodeURIComponent(openPeer.id)}/cover/${encodeURIComponent(item.id)}`)} alt="" /> : <Music2 size={18} />}{item.titolo}</button>)}</div><label className="search network-search"><Search size={18} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search tracks or artists" /></label>{filtered.length ? <div className="track-table"><div className="track-head"><span>#</span><span>Title</span><span>Artist</span><span>Duration</span><span>Availability</span><span /></div>{filtered.map((track, index) => <div className="track-row" key={trackKey(track)} onDoubleClick={() => onPlay(track, selectedPlaylist)}><span className="number">{index + 1}</span><div className="track-title"><RemoteCover track={track} /><button onClick={() => onPlay(track, selectedPlaylist)}>{track.title}</button></div><span className="artist">{track.artist || '—'}</span><span>{time(track.duration)}</span><span className="available"><Check size={15} /> On network</span><button className="row-action" onClick={() => onPlay(track, selectedPlaylist)} aria-label={`Play ${track.title}`}><Play size={16} /></button></div>)}</div> : <p className="network-hint">No tracks in this selection.</p>}</>}</section>}
   </div>
 }

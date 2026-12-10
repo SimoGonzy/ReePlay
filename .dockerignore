@@ -22,6 +22,7 @@ frontend/src-tauri/target-bundled
 frontend/src-tauri/binaries
 frontend/src-tauri/bundled-tools
 dist-linux
+dist-release
 INSTALLER
 config
 themes/plugins

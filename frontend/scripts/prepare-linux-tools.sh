@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
-  echo 'Questa preparazione supporta Linux x86_64.' >&2
+  echo 'This setup supports Linux x86_64.' >&2
   exit 1
 fi
 
@@ -11,9 +11,9 @@ cache="$frontend/.vendor-cache"
 tools="$frontend/src-tauri/bundled-tools"
 node_archive='node-v24.16.0-linux-x64.tar.xz'
 node_sha='d804845d34eddc21dc1092b519d643ef40b1f58ec5dec5c22b1f4bd8fabde6c9'
-ffmpeg_archive='ffmpeg-n9.0.2-57-gd838f9f9ae-linux64-lgpl-9.0.tar.xz'
-ffmpeg_sha='ead99a4068892760a01a27fa437bdf1975e29a967bc011554d518ae906b1a342'
-ffmpeg_url="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-18-12-39/$ffmpeg_archive"
+ffmpeg_archive='ffmpeg-n9.1-15-gf808c539ae-linux64-lgpl-9.1.tar.xz'
+ffmpeg_sha='23eba4a619af86fc24905caa696a6ce25c5fe515f22798166d385d554c359ca2'
+ffmpeg_url="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-08-12-40/$ffmpeg_archive"
 
 mkdir -p "$cache" "$tools/licenses"
 download_verified() {
@@ -39,7 +39,7 @@ tar -xJf "$cache/$ffmpeg_archive" -C "$extract"
 ffmpeg_bin=$(find "$extract" -type f -path '*/bin/ffmpeg' -print -quit)
 ffprobe_bin=$(find "$extract" -type f -path '*/bin/ffprobe' -print -quit)
 if [ -z "$ffmpeg_bin" ] || [ -z "$ffprobe_bin" ]; then
-  echo 'Archivio FFmpeg privo di ffmpeg o ffprobe.' >&2
+  echo 'The FFmpeg archive does not contain ffmpeg or ffprobe.' >&2
   exit 1
 fi
 install -m 755 "$ffmpeg_bin" "$tools/ffmpeg"

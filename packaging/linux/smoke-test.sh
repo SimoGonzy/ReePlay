@@ -1,9 +1,10 @@
 #!/bin/sh
 set -eu
 
-package=${1:-/artifacts/ReePlay_0.5.1_amd64.deb}
+package=${1:-/artifacts/ReePlay_0.6.1_amd64.deb}
 install_root=$(mktemp -d)
-trap 'kill "$backend_pid" 2>/dev/null || true; rm -rf "$install_root"' EXIT HUP INT TERM
+backend_pid=''
+trap 'if [ -n "$backend_pid" ]; then kill "$backend_pid" 2>/dev/null || true; fi; rm -rf "$install_root"' EXIT HUP INT TERM
 dpkg-deb -x "$package" "$install_root"
 tools=$(find "$install_root/usr/lib" -maxdepth 2 -type d -name bundled-tools | head -n 1)
 [ -n "$tools" ] || { echo 'Bundled tools not found in the package.' >&2; exit 1; }

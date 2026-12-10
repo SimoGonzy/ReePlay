@@ -7,11 +7,12 @@ export type PlaybackSource =
 
 export function tracksForSource(source: PlaybackSource, library: Library, remoteTracks: Track[]): Track[] {
   if (source.kind === 'playlist') return library.playlists.find(item => item.id === source.id)?.tracks || []
-  if (source.kind === 'remote') return remoteTracks.filter(track => track.remote === source.peer && (!source.playlist || track.playlist === source.playlist))
-  return [...library.singles, ...library.playlists.flatMap(item => item.tracks)]
+  if (source.kind === 'remote') return remoteTracks.filter(track => track.remote === source.peer && (source.playlist ? track.playlist === source.playlist : !track.playlist))
+  return library.singles
 }
 
 export function createPlaybackOrder(keys: string[], active: string | null, shuffle: boolean, random: () => number = Math.random): string[] {
+  keys = [...new Set(keys)]
   if (!shuffle || keys.length < 2) return [...keys]
   const remaining = keys.filter(key => key !== active)
   for (let index = remaining.length - 1; index > 0; index--) {
@@ -19,6 +20,22 @@ export function createPlaybackOrder(keys: string[], active: string | null, shuff
     ;[remaining[index], remaining[other]] = [remaining[other], remaining[index]]
   }
   return active && keys.includes(active) ? [active, ...remaining] : remaining
+}
+
+export function reconcilePlayed(keys: string[], played: ReadonlySet<string>, active: string | null): Set<string> {
+  const available = new Set(keys)
+  const result = new Set([...played].filter(key => available.has(key)))
+  if (active && available.has(active)) result.add(active)
+  return result
+}
+
+export function nextUnplayed(order: string[], played: ReadonlySet<string>, cursor: string | null, loop: boolean): string | null {
+  if (!order.length) return null
+  const index = Math.max(-1, order.indexOf(cursor || ''))
+  const after = [...order.slice(index + 1), ...order.slice(0, index + 1)]
+  const unplayed = after.find(key => !played.has(key))
+  if (unplayed) return unplayed
+  return loop ? after[0] || null : null
 }
 
 export function adjacentTrack(order: string[], active: string | null, direction: -1 | 1, loop: boolean): string | null {

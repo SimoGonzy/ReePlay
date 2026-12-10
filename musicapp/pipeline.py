@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from .sources import fetch_spotify, parse_source_url
-from .storage import Library, safe_name
+from .storage import Library
 
 
 def yt_dlp_options(**options) -> dict:
@@ -201,25 +201,37 @@ class ImportManager:
         if job["state"] not in ("ready", "downloading"):
             raise ValueError("The preview is not ready.")
         job["state"] = "downloading"
-        folder = self.library.create_playlist(job["title"], job.get("link_spotify", "")) if job["is_playlist"] else self.library.root
-        if job["is_playlist"]:
+        folder = self.library.create_playlist(job["title"], job.get("link_spotify", "")) if job["is_playlist"] else None
+        if folder is not None:
             job["_folder"] = folder.name
         minutes = 0.0
         for index, (track, candidate) in enumerate(job["_tracks"], start=1):
             if not candidate:
                 continue
             label = f"{track.get('artist', '')} — {track['title']}".strip(" —")
-            file_title = f"{index:02d} - {track.get('artist', '')} - {track['title']}" if job["is_playlist"] else track["title"]
-            destination = folder / f"{safe_name(file_title)}.mp3"
+            destination = self.library.tracks_root / f"import-{uuid.uuid4().hex}.mp3"
             job["current"] = label
             job["progress"] = {}
             try:
+                existing = self.library.find_by_source(candidate.get("url", ""))
+                if existing:
+                    if folder is not None:
+                        try:
+                            self.library.transfer_track("_singles", existing, folder.name, move=False)
+                        except FileExistsError:
+                            pass
+                    job["downloaded"] += 1
+                    minutes += (track.get("duration") or candidate.get("duration") or 0) / 60
+                    continue
                 self.download(track, candidate, destination, lambda value: job.update(progress=value))
+                self.library.ingest_download(destination, folder.name if folder is not None else None, candidate.get("url", ""))
                 job["downloaded"] += 1
                 minutes += (track.get("duration") or candidate.get("duration") or 0) / 60
             except Exception as exc:
                 job["failed"].append(f"{label}: {exc}")
-        if job["is_playlist"]:
+            finally:
+                destination.unlink(missing_ok=True)
+        if folder is not None:
             self.library.finish_playlist(folder, job["downloaded"], minutes)
         job["progress"] = {}
         job["state"] = "done"

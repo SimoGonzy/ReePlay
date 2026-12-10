@@ -15,7 +15,7 @@ ReePlay is a desktop app for Windows and Linux. The interface uses React/TypeScr
 | Theme images and example manifests | `frontend/public/images/`, `themes/examples/`, `docs/themes.md`, `docs/brand/` |
 | Windows/Linux installers | `scripts/`, `frontend/scripts/`, `packaging/linux/`, `frontend/src-tauri/` |
 
-The [local network guide](docs/rete-locale.md) describes the protocol and usage. The LAN API is separate from the local API and is read-only; preserve that separation when adding features.
+The [local network guide](docs/rete-locale.md) describes the protocol and usage. The LAN API is separate from the local API. Keep its remote write surface limited to host-authorized playback commands; catalog and media access still require pairing.
 
 ## Setup and verification
 

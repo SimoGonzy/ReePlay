@@ -1,4 +1,4 @@
-"""Opt-in, read-only LAN music sharing and pinned-TLS client connections."""
+"""Opt-in LAN music sharing and narrowly scoped playback controls."""
 
 import hashlib
 import http.client
@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from zeroconf import ServiceBrowser, ServiceInfo, ServiceListener, Zeroconf
 import ifaddr
 
-from .storage import Library, safe_name
+from .storage import Library
 
 
 SERVICE_TYPE = "_musicapp._tcp.local."
@@ -108,6 +108,25 @@ class ConnectRequest(InspectRequest):
     code: str
 
 
+class PlaybackUpdate(BaseModel):
+    playing: bool
+    title: str = Field(max_length=250)
+    artist: str = Field(max_length=250)
+    collection: str = Field(max_length=250)
+    playlist: str = Field(default="", max_length=250)
+    file: str = Field(default="", max_length=250)
+    position: float = Field(default=0, ge=0, le=172800, allow_inf_nan=False)
+    duration: float = Field(default=0, ge=0, le=172800, allow_inf_nan=False)
+    volume: float = Field(default=0.8, ge=0, le=1, allow_inf_nan=False)
+    shuffle: bool = False
+    loop: bool = False
+
+
+class ControlRequest(BaseModel):
+    action: str = Field(max_length=16)
+    value: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+
+
 class NetworkManager:
     def __init__(self, library: Library, config_dir: Path):
         self.library = library
@@ -122,7 +141,12 @@ class NetworkManager:
         self._code = None
         self._code_expiry = 0.0
         self._failures = {}
+        self._playback = PlaybackUpdate(playing=False, title="", artist="", collection="").model_dump()
+        self._playback_updated = 0.0
+        self._commands: list[dict] = []
         self._settings = self._read("settings.json", {"id": uuid.uuid4().hex, "name": socket.gethostname()[:80], "clients": []})
+        # A previous session's consent must not silently enable controls again.
+        self._settings["allow_controls"] = False
         if not (self.config_dir / "settings.json").is_file():
             self._save("settings.json", self._settings)
         self._peers = self._read("peers.json", [])
@@ -160,6 +184,7 @@ class NetworkManager:
             return {"enabled": self.port is not None, "port": self.port,
                     "name": self._settings["name"], "addresses": _addresses(),
                     "fingerprint": fingerprint, "clients": [{"id": c["id"], "name": c["name"]} for c in self._settings["clients"]],
+                    "allow_controls": bool(self._settings.get("allow_controls", False)),
                     "code": self._code if time.monotonic() < self._code_expiry else None,
                     "peers": [{"id": p["id"], "name": p["name"], "host": p["host"], "port": p["port"]} for p in self._peers]}
 
@@ -201,6 +226,8 @@ class NetworkManager:
 
     def stop(self):
         with self._lock:
+            self._commands.clear()
+            self._settings["allow_controls"] = False
             self._code = None
             self._code_expiry = 0
             if self._zeroconf:
@@ -212,11 +239,15 @@ class NetworkManager:
             if self._server:
                 self._server.should_exit = True
             thread = self._thread
+            listener = self._socket
             self.port = None
             self._server = None
             self._thread = None
+            self._socket = None
         if thread:
             thread.join(timeout=3)
+        if listener:
+            listener.close()
         return self.status()
 
     def new_code(self):
@@ -234,6 +265,32 @@ class NetworkManager:
             if before == len(self._settings["clients"]):
                 raise KeyError(client_id)
             self._save("settings.json", self._settings)
+
+    def set_controls(self, enabled: bool):
+        with self._lock:
+            self._settings["allow_controls"] = bool(enabled)
+            if not enabled:
+                self._commands.clear()
+            self._save("settings.json", self._settings)
+        return self.status()
+
+    def update_playback(self, state: PlaybackUpdate):
+        with self._lock:
+            self._playback = state.model_dump()
+            self._playback_updated = time.monotonic()
+
+    def playback(self):
+        with self._lock:
+            if time.monotonic() - self._playback_updated > 60:
+                return {**self._playback, "playing": False, "title": "", "artist": "", "collection": "",
+                        "file": "", "playlist": "", "position": 0,
+                        "can_control": bool(self._settings.get("allow_controls", False))}
+            return {**self._playback, "can_control": bool(self._settings.get("allow_controls", False))}
+
+    def take_commands(self):
+        with self._lock:
+            commands, self._commands = self._commands, []
+            return {"commands": commands}
 
     def set_name(self, name: str):
         name = name.strip()[:80]
@@ -310,6 +367,28 @@ class NetworkManager:
         def catalog(request: Request):
             self._authorized(request)
             return {"playlists": self.library.list_playlists(), "singles": self.library.list_singles()}
+
+        @app.get("/v1/playback")
+        def playback(request: Request):
+            self._authorized(request)
+            return self.playback()
+
+        @app.post("/v1/control")
+        def control(body: ControlRequest, request: Request):
+            self._authorized(request)
+            if body.action not in ("next", "previous", "play", "pause", "stop", "shuffle", "loop", "volume"):
+                raise HTTPException(400, "Unsupported playback action.")
+            if (body.action in ("shuffle", "loop", "volume")) != (body.value is not None):
+                raise HTTPException(400, "Invalid playback value.")
+            with self._lock:
+                if not self._settings.get("allow_controls", False):
+                    raise HTTPException(403, "Playback control is disabled on this PC.")
+                if body.action in ("shuffle", "loop", "volume"):
+                    self._commands = [item for item in self._commands if item["action"] != body.action]
+                if len(self._commands) >= 16:
+                    raise HTTPException(429, "Too many playback commands are pending.")
+                self._commands.append(body.model_dump())
+            return {"ok": True}
 
         @app.get("/v1/media/{playlist}/{filename}")
         def media(playlist: str, filename: str, request: Request):
@@ -416,6 +495,33 @@ class NetworkManager:
             if len(raw) > 8 * 1024 * 1024:
                 raise ValueError("Remote catalog is too large.")
             return json.loads(raw)
+        finally:
+            connection.close()
+
+    def remote_playback(self, peer_id):
+        peer = self._peer(peer_id)
+        connection, response, _ = self._request(peer["host"], peer["port"], "/v1/playback", peer["fingerprint"], peer["token"])
+        try:
+            if response.status == 401:
+                raise PermissionError("Access revoked by the remote computer.")
+            if response.status != 200:
+                raise OSError("Remote playback unavailable.")
+            return json.loads(response.read(65536))
+        finally:
+            connection.close()
+
+    def remote_control(self, peer_id, action, value=None):
+        if action not in ("next", "previous", "play", "pause", "stop", "shuffle", "loop", "volume"):
+            raise ValueError("Unsupported playback action.")
+        peer = self._peer(peer_id)
+        connection, response, _ = self._request(peer["host"], peer["port"], "/v1/control", peer["fingerprint"], peer["token"], body={"action": action, "value": value})
+        try:
+            if response.status in (401, 403, 429):
+                detail = json.loads(response.read(65536))
+                raise PermissionError(detail.get("detail", "Playback control unavailable."))
+            if response.status != 200:
+                raise OSError("Remote playback control failed.")
+            return {"ok": True}
         finally:
             connection.close()
 

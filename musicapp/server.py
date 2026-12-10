@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from .pipeline import ImportManager
-from .network import ConnectRequest, InspectRequest, NetworkManager
+from .network import ConnectRequest, InspectRequest, NetworkManager, PlaybackUpdate, ControlRequest
 from .storage import Library, prepare_content_layout
 from .themes import load_plugin_themes
 
@@ -65,9 +65,29 @@ class TransferRequest(BaseModel):
     move: bool = True
 
 
+class PermissionRequest(BaseModel):
+    enabled: bool
+
+
 @app.get("/api/network/status")
 def network_status():
     return network.status()
+
+
+@app.put("/api/network/controls")
+def network_controls(body: PermissionRequest):
+    return network.set_controls(body.enabled)
+
+
+@app.post("/api/network/playback")
+def network_playback_update(body: PlaybackUpdate):
+    network.update_playback(body)
+    return {"ok": True}
+
+
+@app.get("/api/network/commands")
+def network_commands():
+    return network.take_commands()
 
 
 @app.post("/api/network/start")
@@ -150,6 +170,30 @@ def network_library(peer_id: str):
     except PermissionError as exc:
         raise HTTPException(401, str(exc))
     except (ValueError, OSError, TimeoutError) as exc:
+        raise HTTPException(502, str(exc))
+
+
+@app.get("/api/network/peers/{peer_id}/playback")
+def network_peer_playback(peer_id: str):
+    try:
+        return network.remote_playback(peer_id)
+    except KeyError:
+        raise HTTPException(404, "Computer not found.")
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except (ValueError, OSError, TimeoutError) as exc:
+        raise HTTPException(502, str(exc))
+
+
+@app.post("/api/network/peers/{peer_id}/control")
+def network_peer_control(peer_id: str, body: ControlRequest):
+    try:
+        return network.remote_control(peer_id, body.action, body.value)
+    except KeyError:
+        raise HTTPException(404, "Computer not found.")
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(403, str(exc))
+    except (OSError, TimeoutError) as exc:
         raise HTTPException(502, str(exc))
 
 
