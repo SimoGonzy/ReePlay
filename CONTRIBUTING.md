@@ -6,7 +6,7 @@ ReePlay is a desktop app for Windows and Linux. The interface uses React/TypeScr
 
 | Area | Start here |
 | --- | --- |
-| Screens, playlists, themes, and library search | `frontend/src/App.tsx`, `frontend/src/style.css`, `frontend/src/retro.css`, `frontend/src/visual-themes.css`, `frontend/src/types.ts` |
+| Screens, playlists, themes, and library search | `frontend/src/App.tsx`, `frontend/src/style.css`, `frontend/src/overhaul-064.css`, `frontend/src/retro.css`, `frontend/src/visual-themes.css`, `frontend/src/types.ts` |
 | Player and audio controls | `frontend/src/Player.tsx` |
 | Starting the engine from the window | `frontend/src/backend.ts`, `backend_entry.py`, `frontend/src-tauri/src/main.rs` |
 | Downloads, YouTube search, and MP3 metadata | `musicapp/pipeline.py`, `musicapp/sources.py` |
@@ -16,6 +16,8 @@ ReePlay is a desktop app for Windows and Linux. The interface uses React/TypeScr
 | Windows/Linux installers | `scripts/`, `frontend/scripts/`, `packaging/linux/`, `frontend/src-tauri/` |
 
 The [local network guide](docs/rete-locale.md) describes the protocol and usage. The LAN API is separate from the local API. Keep its remote write surface limited to host-authorized playback commands; catalog and media access still require pairing.
+
+The [interface guide](docs/interface.md) maps the 0.6.4 UI controls to their source files. Glass components under `frontend/src/components/liquid-glass/` are included from the MIT-licensed Liquid Glass UI project; its license is preserved in that folder. Change their documented props and ReePlay's CSS rather than editing the component internals. Theme manifests remain data-only.
 
 ## Setup and verification
 

@@ -2,6 +2,8 @@
 
 ReePlay uses a Tauri window containing the compiled React/TypeScript frontend. Images for **Vaporwave**, **Memphis Shapes**, **Stereo 2000**, and **Coastal Sunset** are stored in `frontend/public/images/`; Vite includes them in `frontend/dist/images/`.
 
+The 0.6.4 interface uses React 19, Tailwind CSS 4 utilities, and original Liquid Glass UI controls copied into `frontend/src/components/liquid-glass/`. `frontend/src/overhaul-064.css` applies the app layout and adapts those controls to ReePlay's theme variables. The native player, library data flow, and Python API are unchanged. The glass controls use WebGL2 when available and keep their CSS fallback and keyboard semantics when it is not. See [Interface and accessibility](interface.md).
+
 On Windows, `frontend/src-tauri/tauri.windows.conf.json` disables the native title bar. `frontend/src/WindowFrame.tsx` displays ReePlay's title bar, uses theme variables, and handles dragging, double-click to maximize or restore, minimizing, and closing. The bar remains available if the Python engine fails to start. Linux retains the desktop's native title bar.
 
 The Python process in `backend_entry.py` is compiled with PyInstaller and packaged as a sidecar. At launch, it selects a free port on `127.0.0.1` and prints `MUSICAPP_PORT=<port>`; `frontend/src/backend.ts` waits for the API before mounting the interface. The API accepts requests only from local Tauri and development server origins. Closing the window requests the sidecar to shut down. On demand, the Local Network section starts a separate HTTPS service managed by `musicapp/network.py`.

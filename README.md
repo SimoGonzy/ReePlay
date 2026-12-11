@@ -4,13 +4,13 @@
 
 **Desktop music player for Windows and Linux.** Organize local tracks, import public playlists, listen offline, and share your library with other computers on the same network. The interface is built with React and TypeScript inside a Tauri window; the local engine uses Python. No ReePlay account or database is required.
 
-**Current source version: 0.6.3.**
+**Current source version: 0.6.4.**
 
 Download the latest published package and its release notes from [GitHub Releases](https://github.com/SimoGonzy/ReePlay/releases). The source tree can contain changes that have not yet been packaged.
 
 ![Illustrative Vaporwave theme preview with sample tracks](docs/theme-previews/vaporwave.png)
 
-> This repository contains the **source code and documentation**. Download installers and checksums from [GitHub Releases](https://github.com/SimoGonzy/ReePlay/releases). Theme previews use sample data.
+> This repository contains the **source code and documentation**. Download installers and checksums from [GitHub Releases](https://github.com/SimoGonzy/ReePlay/releases). Theme previews use sample data and show the palettes before the 0.6.4 control refresh.
 
 ## Features
 
@@ -23,7 +23,7 @@ Download the latest published package and its release notes from [GitHub Release
 - **ZIP sharing:** **Share** offers a ReePlay archive with referenced MP3 files, `.info`, fallback metadata, and the cover, or an audio-only archive with title-named MP3 files and no JSON. Both use ZIP_STORED, so MP3 bytes are unchanged. The app shows the archive path in `content/share`.
 - **Receiving a ReePlay ZIP:** On another PC, extract the formatted archive's folder into `content/library` to make the playlist appear in ReePlay. The audio-only ZIP is for ordinary players. The [playlist sharing guide](docs/condivisione-playlist.md) explains both formats and deletion.
 - **Local network:** Another PC running ReePlay can stream your library after pairing with a code and verifying the certificate fingerprint. The remote player shows the host's current track, playback progress, Shuffle, Loop, and volume. The host can optionally enable one shared permission for paired PCs to control playback; it is off by default. Browsing the shared library is available in a collapsed section. Sharing must be enabled at each launch.
-- **Appearance:** **Dark** is the default theme. Change the Library heading and cover with **Edit library**; playlists have their own names and covers. The palette icon in the sidebar opens the theme list: Graphite 90, Vaporwave, Memphis Shapes, Stereo 2000, Coastal Sunset, and the custom JSON themes described in [Themes and plugins](docs/themes.md). On Windows, the title bar also follows the selected theme and includes the window controls.
+- **Appearance:** **Dark** is the default theme. Version 0.6.4 gives the navigation, import field, collection actions, and player controls a glass interface while keeping the main panels readable. Change the Library heading and cover with **Edit library**; playlists have their own names and covers. The palette icon opens Graphite 90, Vaporwave, Memphis Shapes, Stereo 2000, Coastal Sunset, and the custom JSON themes described in [Themes and plugins](docs/themes.md). On Windows, the title bar follows the selected theme and includes the window controls. See the [interface guide](docs/interface.md) for implementation and accessibility details.
 - **File actions:** Right-click a track to add it to a playlist or queue, remove it, or reveal its MP3 in the file manager. Right-click a sidebar playlist to open it, inspect its `.info` properties and audio size, remove it, or open its folder. The same menus are available with the keyboard Context Menu key or Shift+F10.
 
 ReePlay is independent of Spotify, YouTube, and yt-dlp. A Spotify link identifies tracks; the audio is found on YouTube and may be a different version. Download only content you have the right to download and keep.
@@ -132,7 +132,7 @@ To run the desktop in development, complete setup and install `requirements-buil
 - **Quality:** yt-dlp selects `bestaudio/best`, and MP3 conversion uses VBR quality `0`, FFmpeg's highest setting. This cannot restore detail missing from the source. It may increase file size and conversion time; existing MP3 files do not change. ZIP preserves the bytes of already downloaded files.
 - **JavaScript runtime:** If yt-dlp reports that Node is missing, check `bundled-tools/node` (`node.exe` on Windows) in the package. During development, run `node --version` in the same terminal. ReePlay enables Node for yt-dlp.
 - **Covers:** If a remote image is unavailable, the audio file remains playable.
-- **LAN:** The router may block mDNS discovery; enter the IP address and port manually. Sharing does not synchronize files. The HTTPS listener uses all IPv4 interfaces while enabled, so firewall and routing rules determine its reachability; see the [local network guide](docs/rete-locale.md#firewall-and-networks).
+- **LAN:** The router may block mDNS discovery; enter the IP address and port manually. Sharing does not synchronize files. The HTTPS listener binds private and link-local addresses assigned to this PC while sharing is enabled; firewall and routing rules still determine which peers can reach it. See the [local network guide](docs/rete-locale.md#firewall-and-networks).
 
 ## Licenses
 

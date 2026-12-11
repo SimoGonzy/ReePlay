@@ -2,9 +2,11 @@
 
 ReePlay starts with the **Dark** theme. Click the **palette** icon at the bottom of the sidebar to open the list and choose **Graphite 90**, **Vaporwave**, **Memphis Shapes**, **Stereo 2000**, **Coastal Sunset**, or a theme you installed. The selection is saved in the desktop window's `localStorage`. If the old Light theme or the previous default Graphite 90 was selected, this version switches to Dark on first launch. You can then select Graphite 90 again from the palette.
 
+Since 0.6.4, the shared controls draw their glass using the active theme's CSS colours. The navigation, import field, collection buttons, and player transport use the same structure across themes. The illustrated hero backgrounds remain theme-specific. See [Interface and accessibility](interface.md) for component and fallback details.
+
 **Vaporwave** uses dark purple, neon pink, and cyan, with a sunset horizon and perspective grid. **Memphis Shapes** uses a cream background, colorful geometric forms, and crisp borders. The original illustrations are SVG files in `frontend/public/images/vaporwave-horizon.svg` and `frontend/public/images/memphis-shapes.svg`; shared components are styled in `frontend/src/visual-themes.css`. Custom playlist covers remain visible in both themes.
 
-The previews below use fictional tracks and show the Library at 1440×900.
+The previews below use fictional tracks and show the theme artwork at 1440×900. They were captured before the 0.6.4 control refresh, so the current buttons and navigation differ.
 
 ![Vaporwave theme preview](theme-previews/vaporwave.png)
 
