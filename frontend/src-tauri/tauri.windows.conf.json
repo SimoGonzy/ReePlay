@@ -3,6 +3,6 @@
     "windows": [{ "title": "ReePlay", "width": 1440, "height": 900, "minWidth": 900, "minHeight": 580, "decorations": false }]
   },
   "bundle": {
-    "resources": ["bundled-tools/**/*", "../../LICENSE"]
+    "resources": ["bundled-tools/**/*", "python-licenses/**/*", "../../LICENSE", "../src/components/liquid-glass/LICENSE"]
   }
 }

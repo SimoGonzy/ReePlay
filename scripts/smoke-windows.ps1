@@ -59,7 +59,7 @@ try {
 finally {
     if ($process) {
         if (-not $process.HasExited) {
-            $process.Kill($true)
+            $process.Kill()
             $process.WaitForExit(10000) | Out-Null
         }
         $process.Dispose()

@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { ListMusic, Music2, Pause, Play, Repeat2, Shuffle, SkipBack, SkipForward, Trash2, Volume2, X } from 'lucide-react'
+import { ListMusic, Maximize2, Music2, Pause, Play, Repeat2, Shuffle, SkipBack, SkipForward, Trash2, Volume2, X } from 'lucide-react'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { api } from './backend'
 import { createPlaybackOrder, nextUnplayed, reconcilePlayed } from './playback'
 import type { Track } from './types'
 import { trackKey, trackUrl } from './tracks'
+import { GlassButtonGroup, GlassButtonGroupItem } from './components/liquid-glass/glass-button-group'
+import ImmersivePlayer from './ImmersivePlayer'
+import PlayerRange from './PlayerRange'
 
 const time = (seconds?: number): string => `${Math.floor((seconds || 0) / 60)}:${String(Math.floor((seconds || 0) % 60)).padStart(2, '0')}`
 
@@ -28,6 +32,8 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
   const audio = useRef<HTMLAudioElement>(null)
   const queueClose = useRef<HTMLButtonElement>(null)
   const queueTrigger = useRef<HTMLButtonElement>(null)
+  const fullscreenTrigger = useRef<HTMLButtonElement>(null)
+  const fullscreenMode = useRef<'tauri' | 'browser' | null>(null)
   const order = useRef<string[]>([])
   const played = useRef(new Set<string>())
   const cursor = useRef<string | null>(null)
@@ -42,6 +48,8 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
   const [shuffle, setShuffle] = useState(false)
   const [loop, setLoop] = useState(false)
   const [queueOpen, setQueueOpen] = useState(false)
+  const [immersive, setImmersive] = useState(false)
+  const [fullscreenError, setFullscreenError] = useState('')
   const [replay, setReplay] = useState(0)
   const [artFailed, setArtFailed] = useState(false)
   const [audioFailed, setAudioFailed] = useState(false)
@@ -87,6 +95,7 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
     audio.current.volume = volume
     audio.current.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
     setCurrent(0)
+    setDuration(0)
     setArtFailed(false)
     setAudioFailed(false)
   }, [activeTrack, playRequest, replay])
@@ -192,10 +201,54 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
     else { audio.current.pause(); setPlaying(false) }
   }
 
+  const seekTo = (value: number) => { if (audio.current) audio.current.currentTime = value; setCurrent(value) }
+  const setPlayerVolume = (value: number) => { setVolume(value); if (audio.current) audio.current.volume = value }
+  const enterFullscreen = async () => {
+    setFullscreenError('')
+    try {
+      await getCurrentWindow().setFullscreen(true)
+      fullscreenMode.current = 'tauri'
+    } catch {
+      try {
+        await document.documentElement.requestFullscreen()
+        fullscreenMode.current = 'browser'
+      } catch {
+        setFullscreenError('Could not open the full-screen player on this display.')
+        return
+      }
+    }
+    setQueueOpen(false)
+    setImmersive(true)
+  }
+  const exitFullscreen = async () => {
+    try {
+      if (fullscreenMode.current === 'browser' && document.fullscreenElement) await document.exitFullscreen()
+      else if (fullscreenMode.current === 'tauri') await getCurrentWindow().setFullscreen(false)
+    } catch {
+      setFullscreenError('Could not leave full screen. Press Esc or use your window controls.')
+      return
+    }
+    fullscreenMode.current = null
+    setImmersive(false)
+    requestAnimationFrame(() => fullscreenTrigger.current?.focus())
+  }
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      if (fullscreenMode.current === 'browser' && !document.fullscreenElement) {
+        fullscreenMode.current = null
+        setImmersive(false)
+        requestAnimationFrame(() => fullscreenTrigger.current?.focus())
+      }
+    }
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  }, [])
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return
-      if (document.querySelector('[role="dialog"]')) return
+      if (event.key === 'Escape' && immersive) { event.preventDefault(); void exitFullscreen(); return }
+      if (document.querySelector('[role="dialog"]:not(.immersive-player)')) return
       if (event.key === 'Escape' && queueOpen) { closeQueue(); return }
       const target = event.target as HTMLElement | null
       if (target?.closest('input,textarea,select,button,[contenteditable=true]')) return
@@ -205,6 +258,7 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
       else if (event.key.toLowerCase() === 'q') { if (queueOpen) closeQueue(); else setQueueOpen(true) }
       else if (event.key.toLowerCase() === 's') setShuffle(value => !value)
       else if (event.key.toLowerCase() === 'l') setLoop(value => !value)
+      else if (event.key.toLowerCase() === 'f') { if (immersive) void exitFullscreen(); else void enterFullscreen() }
       else if (event.key === 'ArrowRight' && audio.current) audio.current.currentTime = Math.min(audio.current.duration || 0, audio.current.currentTime + 5)
       else if (event.key === 'ArrowLeft' && audio.current) audio.current.currentTime = Math.max(0, audio.current.currentTime - 5)
     }
@@ -229,8 +283,13 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
     <div className="player">
       <audio ref={audio} src={activeTrack ? trackUrl(activeTrack, 'media') : undefined} onTimeUpdate={event => setCurrent(event.currentTarget.currentTime)} onLoadedMetadata={event => setDuration(event.currentTarget.duration)} onEnded={() => advance(true)} onPause={() => setPlaying(false)} onError={() => { setPlaying(false); setAudioFailed(true) }} />
       <div className="now"><div className="cover">{art && !artFailed ? <img src={art} alt="" onError={() => setArtFailed(true)} /> : <Music2 size={24} />}</div><div><strong>{activeTrack?.title || 'No track playing'}</strong><span>{audioFailed ? 'Track unavailable: check your connection' : activeTrack?.artist || 'Select a track'}</span></div></div>
-      <div className="player-center"><div className="transport"><button className={`mode-button ${shuffle ? 'active' : ''}`} onClick={() => setShuffle(value => !value)} aria-label="Shuffle current collection" title="Shuffle" aria-pressed={shuffle}><Shuffle size={18} /></button><button onClick={previous} disabled={!activeTrack} aria-label="Previous"><SkipBack size={18} fill="currentColor" /></button><button className="play-main" onClick={toggle} disabled={!activeTrack} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</button><button onClick={() => advance()} disabled={!activeTrack} aria-label="Next"><SkipForward size={18} fill="currentColor" /></button><button className={`mode-button ${loop ? 'active' : ''}`} onClick={() => setLoop(value => !value)} aria-label="Loop current collection" title="Loop" aria-pressed={loop}><Repeat2 size={18} /></button></div><div className="seek"><span>{time(current)}</span><input aria-label="Seek position" type="range" min="0" max={duration || 1} value={Math.min(current, duration || 1)} onChange={event => { if (audio.current) audio.current.currentTime = Number(event.target.value); setCurrent(Number(event.target.value)) }} /><span>{time(duration || activeTrack?.duration)}</span></div></div>
-      <div className="player-actions"><div className="volume"><Volume2 size={18} /><input aria-label="Volume" type="range" min="0" max="1" step="0.01" value={volume} onChange={event => { const value = Number(event.target.value); setVolume(value); if (audio.current) audio.current.volume = value }} /></div><button ref={queueTrigger} className={`queue-trigger ${queueOpen ? 'active' : ''}`} onClick={() => setQueueOpen(value => !value)} aria-label="Show playback queue" aria-expanded={queueOpen} aria-controls="playback-queue" title="Playback queue"><ListMusic size={20} />{manualQueue.length > 0 && <span>{manualQueue.length}</span>}</button></div>
+      <div className="player-center">
+        <div className="transport"><GlassButtonGroup aria-label="Playback controls" size="lg" material="tinted" className="glass-transport bg-[var(--surface)] text-[var(--text)]"><GlassButtonGroupItem className={shuffle ? 'active' : ''} onClick={() => setShuffle(value => !value)} aria-label="Shuffle current collection" title="Shuffle" aria-pressed={shuffle}><Shuffle size={18} /></GlassButtonGroupItem><GlassButtonGroupItem onClick={previous} disabled={!activeTrack} aria-label="Previous"><SkipBack size={18} fill="currentColor" /></GlassButtonGroupItem><GlassButtonGroupItem className="transport-primary" onClick={toggle} disabled={!activeTrack} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</GlassButtonGroupItem><GlassButtonGroupItem onClick={() => advance()} disabled={!activeTrack} aria-label="Next"><SkipForward size={18} fill="currentColor" /></GlassButtonGroupItem><GlassButtonGroupItem className={loop ? 'active' : ''} onClick={() => setLoop(value => !value)} aria-label="Loop current collection" title="Loop" aria-pressed={loop}><Repeat2 size={18} /></GlassButtonGroupItem></GlassButtonGroup></div>
+        <div className="seek"><span>{time(current)}</span><PlayerRange label="Seek position" value={current} max={duration || 1} displayValue={time(current)} onChange={seekTo} /><span>{time(duration || activeTrack?.duration)}</span></div>
+      </div>
+      <div className="player-actions"><div className="volume"><Volume2 size={18} /><PlayerRange label="Volume" value={volume} max={1} step={.01} displayValue={`${Math.round(volume * 100)}%`} onChange={setPlayerVolume} /></div><button ref={fullscreenTrigger} className="fullscreen-trigger" onClick={() => void enterFullscreen()} aria-label="Open full-screen player" title="Full-screen player"><Maximize2 size={19} /></button><button ref={queueTrigger} className={`queue-trigger ${queueOpen ? 'active' : ''}`} onClick={() => setQueueOpen(value => !value)} aria-label="Show playback queue" aria-expanded={queueOpen} aria-controls="playback-queue" title="Playback queue"><ListMusic size={20} />{manualQueue.length > 0 && <span>{manualQueue.length}</span>}</button></div>
     </div>
+    {fullscreenError && !immersive && <div className="fullscreen-error" role="alert">{fullscreenError}</div>}
+    {immersive && <ImmersivePlayer track={activeTrack} sourceLabel={sourceLabel} playing={playing} current={current} duration={duration} volume={volume} shuffle={shuffle} loop={loop} error={fullscreenError} onClose={() => void exitFullscreen()} onToggle={toggle} onPrevious={previous} onNext={() => advance()} onShuffle={() => setShuffle(value => !value)} onLoop={() => setLoop(value => !value)} onSeek={seekTo} onVolume={setPlayerVolume} />}
   </>
 }
