@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-package=${1:-/artifacts/ReePlay_0.6.2_amd64.deb}
+package=${1:-/artifacts/ReePlay_0.6.3_amd64.deb}
 install_root=$(mktemp -d)
 backend_pid=''
 trap 'if [ -n "$backend_pid" ]; then kill "$backend_pid" 2>/dev/null || true; fi; rm -rf "$install_root"' EXIT HUP INT TERM
@@ -55,6 +55,20 @@ console.log('ZIP, deletion, and data folders: OK')
 
 const sharing = await json('/api/network/start', { method: 'POST' })
 if (!sharing.enabled || !sharing.port || !sharing.fingerprint) throw new Error(`Local Network: ${JSON.stringify(sharing)}`)
+const address = sharing.addresses.find(value => value !== '127.0.0.1')
+if (!address) throw new Error(`No bound LAN address: ${JSON.stringify(sharing)}`)
+const https = await import('node:https')
+const identity = await new Promise((resolve, reject) => {
+  https.get({ hostname: address, port: sharing.port, path: '/v1/identity',
+              rejectUnauthorized: false, timeout: 3000 }, response => {
+    let body = ''
+    response.on('data', chunk => { body += chunk })
+    response.on('end', () => resolve({ status: response.statusCode, body }))
+  }).on('error', reject)
+})
+if (identity.status !== 200 || !JSON.parse(identity.body).id) {
+  throw new Error(`LAN listener is not reachable at ${address}:${sharing.port}`)
+}
 const pairing = await json('/api/network/code', { method: 'POST' })
 if (!/^\d{6}$/.test(pairing.code || '')) throw new Error('Pairing code unavailable')
 const stopped = await json('/api/network/stop', { method: 'POST' })

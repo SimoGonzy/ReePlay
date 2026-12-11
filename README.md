@@ -4,7 +4,7 @@
 
 **Desktop music player for Windows and Linux.** Organize local tracks, import public playlists, listen offline, and share your library with other computers on the same network. The interface is built with React and TypeScript inside a Tauri window; the local engine uses Python. No ReePlay account or database is required.
 
-**Current source version: 0.6.2.**
+**Current source version: 0.6.3.**
 
 Download the latest published package and its release notes from [GitHub Releases](https://github.com/SimoGonzy/ReePlay/releases). The source tree can contain changes that have not yet been packaged.
 
@@ -91,7 +91,7 @@ See [Themes and plugins](docs/themes.md) to create or install a JSON theme.
 
 The window uses an HTTP API bound to `127.0.0.1`. Optional sharing starts a separate **HTTPS** service on the LAN. It exposes the catalog, covers, audio, and playback status to paired PCs. Its only remote write actions are Skip and Stop, gated by the host's single permission switch. Each PC has a revocable credential; initial pairing requires certificate fingerprint verification. The loopback API checks the client address, `Host`, and `Origin`; audio paths are confined to validated library files.
 
-The [local network guide](docs/rete-locale.md) explains pairing, remote controls, firewall behavior, and limitations. The `tests/` folder is excluded from the public repository at the project's request.
+The [local network guide](docs/rete-locale.md) explains pairing, remote controls, firewall behavior, and limitations. The [code scanning review](docs/security-code-scanning.md) records the v0.6.3 findings and mitigations. The `tests/` folder is excluded from the public repository at the project's request.
 
 ## Building from source
 

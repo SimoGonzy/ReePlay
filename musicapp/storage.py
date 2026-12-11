@@ -29,6 +29,10 @@ def _replace_file(path: Path, data: bytes) -> None:
 
 
 def _unused_path(folder: Path, name: str) -> Path:
+    # This helper also receives names derived from imported playlist titles.
+    # Require one filename component before any filesystem operation.
+    if not name or name in (".", "..") or "/" in name or "\\" in name or "\x00" in name:
+        raise ValueError("Invalid file name.")
     candidate = folder / name
     if not candidate.exists() and not candidate.is_symlink():
         return candidate
@@ -78,7 +82,8 @@ class Library:
         self._migrate_legacy()
 
     def _inside(self, path: Path) -> bool:
-        return not path.is_symlink() and path.resolve().is_relative_to(self.root.resolve())
+        return (not path.is_symlink() and not self.tracks_root.is_symlink()
+                and path.resolve().is_relative_to(self.root.resolve()))
 
     def _playlist_dirs(self):
         for folder in sorted(self.root.iterdir(), key=lambda path: path.name.casefold()):
@@ -90,6 +95,8 @@ class Library:
             yield folder
 
     def _info(self, folder: Path) -> dict:
+        if folder.is_symlink() or folder.resolve().parent != self.root.resolve():
+            raise ValueError("Invalid playlist folder.")
         file = folder / ".info"
         if file.is_symlink() or not file.resolve().is_relative_to(self.root.resolve()):
             raise ValueError("Invalid playlist metadata.")
@@ -111,8 +118,16 @@ class Library:
         if not isinstance(filename, str) or not self._ref.fullmatch(filename):
             raise ValueError("Invalid track.")
         path = self.tracks_root / filename
-        if not self._inside(path) or not path.is_file():
+        if (self.tracks_root.resolve().parent != self.root.resolve()
+                or not self._inside(path) or path.resolve().parent != self.tracks_root.resolve()
+                or not path.is_file()):
             raise FileNotFoundError("Track not found.")
+        return path
+
+    def _sidecar(self, track: Path) -> Path:
+        path = track.with_suffix(".json")
+        if path.is_symlink() or path.resolve().parent != self.tracks_root.resolve():
+            raise ValueError("Invalid track metadata.")
         return path
 
     def _read_track(self, path: Path, playlist: str, fallback: str | None = None) -> dict:
@@ -403,17 +418,25 @@ class Library:
         with self._lock:
             folder = self.playlist_folder(playlist)
             refs = self._info(folder)["tracks"]
-            unexpected = [path.name for path in folder.iterdir() if path.name not in (".info", "cover.png", "cover.jpg", "cover.webp")]
+            children = list(folder.iterdir())
+            unexpected = [path.name for path in children if path.name not in (".info", "cover.png", "cover.jpg", "cover.webp")
+                          or path.is_symlink() or not path.is_file() or path.resolve().parent != folder.resolve()]
             if unexpected:
                 raise ValueError("The playlist contains unsupported files: " + ", ".join(unexpected[:3]))
-            shutil.rmtree(folder)
+            orphans = []
             if not keep_tracks:
-                used = {ref for other in self._playlist_dirs() for ref in self._info(other)["tracks"]}
-                for ref in refs:
-                    if ref not in used:
-                        path = self._canonical(ref)
-                        path.unlink()
-                        path.with_suffix(".json").unlink(missing_ok=True)
+                used = {ref for other in self._playlist_dirs() if other != folder
+                        for ref in self._info(other)["tracks"]}
+                orphans = [(self._canonical(ref), ref) for ref in refs if ref not in used]
+                for track, _ in orphans:
+                    self._sidecar(track)
+            for path in children:
+                path.unlink()
+            folder.rmdir()
+            for track, _ in orphans:
+                sidecar = self._sidecar(track)
+                track.unlink()
+                sidecar.unlink(missing_ok=True)
 
     def playlist_properties(self, playlist: str) -> dict:
         with self._lock:
@@ -433,6 +456,7 @@ class Library:
                 self._recount(info)
                 self._save_info(folder, info)
                 return
+            sidecar = self._sidecar(path)
             for folder in self._playlist_dirs():
                 info = self._info(folder)
                 if filename in info["tracks"]:
@@ -440,7 +464,7 @@ class Library:
                     self._recount(info)
                     self._save_info(folder, info)
             path.unlink()
-            path.with_suffix(".json").unlink(missing_ok=True)
+            sidecar.unlink(missing_ok=True)
             if self._source_index is not None:
                 self._source_index = {url: ref for url, ref in self._source_index.items() if ref != filename}
 

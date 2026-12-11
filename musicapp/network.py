@@ -135,6 +135,7 @@ class NetworkManager:
         self._server = None
         self._thread = None
         self._socket = None
+        self._bound_addresses: list[str] = []
         self._zeroconf = None
         self._service = None
         self.port = None
@@ -182,38 +183,65 @@ class NetworkManager:
         with self._lock:
             fingerprint = self._identity()[2] if self.port else None
             return {"enabled": self.port is not None, "port": self.port,
-                    "name": self._settings["name"], "addresses": _addresses(),
+                    "name": self._settings["name"], "addresses": list(self._bound_addresses) if self.port else _addresses(),
                     "fingerprint": fingerprint, "clients": [{"id": c["id"], "name": c["name"]} for c in self._settings["clients"]],
                     "allow_controls": bool(self._settings.get("allow_controls", False)),
                     "code": self._code if time.monotonic() < self._code_expiry else None,
                     "peers": [{"id": p["id"], "name": p["name"], "host": p["host"], "port": p["port"]} for p in self._peers]}
 
-    def start(self, host="0.0.0.0"):
+    def start(self, host: str | None = None):
+        # Sharing is opt-in. Bind only addresses assigned to private LAN adapters;
+        # a wildcard bind also exposes the service on public and VPN interfaces.
         with self._lock:
             if self.port:
                 return self.status()
+            available = _addresses()
+            if host is None:
+                addresses = available
+            else:
+                host = _local_address(host)
+                if host != "127.0.0.1" and host not in available:
+                    raise ValueError("The address is not assigned to a local network adapter.")
+                addresses = [host]
+            if not addresses:
+                raise OSError("No private local IPv4 address is available for sharing.")
             cert, key, fingerprint = self._identity()
-            listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            try:
-                listener.bind((host, DEFAULT_PORT))
-            except OSError:
-                try:
-                    listener.bind((host, 0))
-                except OSError:
+            listeners = []
+            bound = []
+            for requested_port in (DEFAULT_PORT, 0):
+                selected_port = requested_port
+                for address in addresses:
+                    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                    try:
+                        listener.bind((address, selected_port))
+                        listener.listen(128)
+                    except OSError:
+                        listener.close()
+                        continue
+                    if not selected_port:
+                        selected_port = listener.getsockname()[1]
+                    listeners.append(listener)
+                    bound.append(address)
+                if listeners and (requested_port == 0 or len(bound) == len(addresses)):
+                    break
+                for listener in listeners:
                     listener.close()
-                    raise
-            listener.listen(128)
-            self._socket = listener
-            self.port = listener.getsockname()[1]
+                listeners, bound = [], []
+            if not listeners:
+                raise OSError("Could not bind to a private local network adapter.")
+            self._socket = listeners
+            self._bound_addresses = bound
+            self.port = listeners[0].getsockname()[1]
             self._server = uvicorn.Server(uvicorn.Config(self.lan_app, ssl_certfile=str(cert), ssl_keyfile=str(key), log_level="warning", access_log=False))
-            self._thread = threading.Thread(target=self._server.run, kwargs={"sockets": [listener]}, daemon=True, name="musicapp-lan")
+            self._thread = threading.Thread(target=self._server.run, kwargs={"sockets": listeners}, daemon=True, name="musicapp-lan")
             self._thread.start()
             try:
-                addresses = [socket.inet_aton(address) for address in _addresses()]
-                if host != "127.0.0.1" and addresses:
+                lan_addresses = [socket.inet_aton(address) for address in bound
+                                 if not ipaddress.ip_address(address).is_loopback]
+                if lan_addresses:
                     self._zeroconf = Zeroconf()
                     self._service = ServiceInfo(SERVICE_TYPE, f"{self._settings['id']}.{SERVICE_TYPE}",
-                                                addresses=addresses, port=self.port,
+                                                addresses=lan_addresses, port=self.port,
                                                 properties={"name": self._settings["name"], "fingerprint": fingerprint, "id": self._settings["id"]},
                                                 server=f"{self._settings['id']}.local.")
                     self._zeroconf.register_service(self._service)
@@ -244,10 +272,12 @@ class NetworkManager:
             self._server = None
             self._thread = None
             self._socket = None
+            self._bound_addresses = []
         if thread:
             thread.join(timeout=3)
         if listener:
-            listener.close()
+            for item in listener:
+                item.close()
         return self.status()
 
     def new_code(self):

@@ -398,7 +398,7 @@ def remove_track(playlist: str, filename: str):
 def reveal_track(request: TrackPathRequest):
     try:
         path = library.track_file(request.playlist, request.file)
-        reveal_in_file_manager(path, select_file=True)
+        reveal_in_file_manager(path, select_file=True, library_root=library.root)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except FileNotFoundError as exc:
@@ -412,7 +412,7 @@ def reveal_track(request: TrackPathRequest):
 def reveal_playlist(playlist: str):
     try:
         path = library.playlist_folder(playlist)
-        reveal_in_file_manager(path, select_file=False)
+        reveal_in_file_manager(path, select_file=False, library_root=library.root)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except FileNotFoundError as exc:
