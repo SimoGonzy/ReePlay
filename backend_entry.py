@@ -6,7 +6,9 @@ import sys
 from pathlib import Path
 
 if getattr(sys, "frozen", False):
-    os.environ.setdefault("MUSICAPP_DATA_DIR", str(Path.home() / "Documents" / "MusicApp"))
+    from musicapp.data_root import configure_data_root
+
+    configure_data_root(os.environ, Path.home() / "Documents")
     configured_tools = os.environ.get("MUSICAPP_TOOLS_DIR")
     bundled_tools = (Path(configured_tools) if configured_tools else
                      Path(sys.executable).resolve().parent / "bundled-tools")

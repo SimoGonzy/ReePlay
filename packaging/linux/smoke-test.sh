@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-package=${1:-/artifacts/ReePlay_0.6.1_amd64.deb}
+package=${1:-/artifacts/ReePlay_0.6.2_amd64.deb}
 install_root=$(mktemp -d)
 backend_pid=''
 trap 'if [ -n "$backend_pid" ]; then kill "$backend_pid" 2>/dev/null || true; fi; rm -rf "$install_root"' EXIT HUP INT TERM

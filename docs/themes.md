@@ -16,7 +16,7 @@ The previews below use fictional tracks and show the Library at 1440×900.
 
 ## Installing a theme
 
-1. Copy a `.json` file into `~/Documents/MusicApp/themes/plugins/` for the installed desktop app, or into `themes/plugins/` in the source project.
+1. Copy a `.json` file into `~/Documents/ReePlay/themes/plugins/` for the installed desktop app, or into `themes/plugins/` in the source project.
 2. Restart ReePlay, then choose the theme from the **Theme** menu.
 
 A ready-to-edit example is available in `themes/examples/ambra.json`. Copy it into the app's plugin folder and modify it. You can add example manifests to the repository to share them.

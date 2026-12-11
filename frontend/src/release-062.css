@@ -1,0 +1,22 @@
+/* Local collection controls and a compact four-column library table. */
+.local-tracks .track-head,.local-tracks .track-row{grid-template-columns:minmax(190px,2fr) minmax(115px,1fr) minmax(85px,105px) minmax(110px,135px)}
+.local-tracks .row-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.local-tracks .track-duration{white-space:nowrap}
+.local-tracks .playing-indicator{flex:none;color:var(--accent)}
+:root[data-theme] .content-head.is-library.has-custom-cover .hero-cover{display:block}
+.context-menu{position:fixed;z-index:20;display:grid;min-width:215px;padding:5px;border:1px solid var(--border);border-radius:9px;background:var(--surface);box-shadow:0 12px 35px #0007}
+.context-menu button{min-height:36px;padding:7px 11px;border:0;border-radius:5px;background:transparent;color:var(--text);text-align:left;font-size:13px}
+.context-menu button:hover,.context-menu button:focus-visible{background:var(--selected)}
+.context-menu .context-danger{color:var(--danger)}
+.share-choices{display:grid;gap:10px;margin:17px 0}
+.share-choices button{display:grid;justify-items:start;gap:5px;height:auto;min-height:74px;padding:12px 14px;text-align:left;white-space:normal}
+.share-choices button span{color:var(--muted);font-size:12px;font-weight:400;line-height:1.45}
+.properties-list{display:grid;gap:0;margin:17px 0 0}
+.properties-list>div{display:grid;grid-template-columns:125px minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}
+.properties-list dt{color:var(--muted)}.properties-list dd{margin:0;overflow-wrap:anywhere}
+.queue-item .queue-cover{display:grid;place-items:center;flex:none;width:38px;height:38px;overflow:hidden;border-radius:5px;background:var(--selected);color:var(--muted)}
+.queue-cover img{width:100%;height:100%;object-fit:cover}
+.queue-item .queue-track-copy{flex:1;min-width:0}
+.queue-item time{flex:none;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+@media(max-width:920px){.local-tracks .track-head,.local-tracks .track-row{grid-template-columns:minmax(145px,2fr) minmax(85px,1fr) 72px 110px}}
+@media(max-width:640px){.local-tracks .track-head,.local-tracks .track-row{grid-template-columns:minmax(0,1fr) 56px 72px;gap:7px}.local-tracks .track-head span:nth-child(2),.local-tracks .track-row .artist{display:none}.local-tracks .row-actions{gap:2px}.properties-list>div{grid-template-columns:92px minmax(0,1fr)}}

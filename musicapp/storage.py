@@ -328,6 +328,56 @@ class Library:
                       if path.is_file() and self._inside(path) and self._ref.fullmatch(path.name)]
             return sorted(tracks, key=lambda track: (track["title"].casefold(), track["artist"].casefold()))
 
+    def library_preferences(self) -> dict:
+        with self._lock:
+            title = "Your music"
+            path = self.root / ".library.info"
+            if path.exists():
+                if not self._inside(path):
+                    raise ValueError("Invalid library preferences.")
+                try:
+                    saved = json.loads(path.read_text(encoding="utf-8"))
+                    if isinstance(saved, dict) and isinstance(saved.get("title"), str) and saved["title"].strip():
+                        title = saved["title"].strip()[:120]
+                except (OSError, ValueError):
+                    pass
+            try:
+                cover_version = self.library_cover_file().stat().st_mtime_ns
+            except FileNotFoundError:
+                cover_version = None
+            return {"title": title, "cover_version": cover_version}
+
+    def set_library_title(self, title: str) -> None:
+        if not title.strip():
+            raise ValueError("Enter a library name.")
+        with self._lock:
+            _replace_file(self.root / ".library.info", json.dumps({"title": title.strip()[:120]}, ensure_ascii=False).encode("utf-8"))
+
+    def set_library_cover(self, data: bytes) -> None:
+        if not data or len(data) > 4 * 1024 * 1024:
+            raise ValueError("Choose an image up to 4 MB.")
+        if data.startswith(b"\x89PNG\r\n\x1a\n"):
+            suffix = ".png"
+        elif data.startswith(b"\xff\xd8\xff"):
+            suffix = ".jpg"
+        elif data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+            suffix = ".webp"
+        else:
+            raise ValueError("PNG, JPEG, and WebP images are supported.")
+        with self._lock:
+            target = self.root / f".library-cover{suffix}"
+            _replace_file(target, data)
+            for old in self.root.glob(".library-cover.*"):
+                if old != target and old.suffix.lower() in (".png", ".jpg", ".webp"):
+                    old.unlink()
+
+    def library_cover_file(self) -> Path:
+        for suffix in (".png", ".jpg", ".webp"):
+            path = self.root / f".library-cover{suffix}"
+            if path.is_file() and self._inside(path):
+                return path
+        raise FileNotFoundError("Library cover not found.")
+
     def transfer_track(self, source_playlist: str, filename: str, destination_playlist: str, move: bool) -> None:
         with self._lock:
             if source_playlist == destination_playlist:
@@ -365,7 +415,38 @@ class Library:
                         path.unlink()
                         path.with_suffix(".json").unlink(missing_ok=True)
 
-    def export_playlist(self, playlist: str, share_root: Path) -> Path:
+    def playlist_properties(self, playlist: str) -> dict:
+        with self._lock:
+            folder = self.playlist_folder(playlist)
+            info = self._info(folder)
+            size = sum(self._canonical(ref).stat().st_size for ref in info["tracks"]
+                       if (self.tracks_root / ref).is_file())
+            return {"info": {key: value for key, value in info.items() if key != "tracks"}, "size_bytes": size}
+
+    def remove_track(self, playlist: str, filename: str) -> None:
+        with self._lock:
+            path = self.track_file(playlist, filename)
+            if playlist != "_singles":
+                folder = self.playlist_folder(playlist)
+                info = self._info(folder)
+                info["tracks"].remove(filename)
+                self._recount(info)
+                self._save_info(folder, info)
+                return
+            for folder in self._playlist_dirs():
+                info = self._info(folder)
+                if filename in info["tracks"]:
+                    info["tracks"].remove(filename)
+                    self._recount(info)
+                    self._save_info(folder, info)
+            path.unlink()
+            path.with_suffix(".json").unlink(missing_ok=True)
+            if self._source_index is not None:
+                self._source_index = {url: ref for url, ref in self._source_index.items() if ref != filename}
+
+    def export_playlist(self, playlist: str, share_root: Path, mode: str = "formatted") -> Path:
+        if mode not in ("formatted", "audio_only"):
+            raise ValueError("Invalid sharing format.")
         with self._lock:
             folder = self.playlist_folder(playlist)
             refs = self._info(folder)["tracks"]
@@ -378,13 +459,18 @@ class Library:
             if share_root.is_symlink():
                 raise ValueError("Invalid sharing folder.")
             share_root.mkdir(parents=True, exist_ok=True)
-            archive = _unused_path(share_root, f"{playlist}.zip")
+            archive = _unused_path(share_root, f"{playlist}{' - audio' if mode == 'audio_only' else ''}.zip")
             temporary = share_root / f".{uuid.uuid4().hex}.partial"
             try:
                 with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zipped:
-                    zipped.writestr(f"{playlist}/.info", json.dumps(self._info(folder), ensure_ascii=False, indent=2))
-                    for path in [*files, *sidecars, *covers]:
-                        zipped.write(path, arcname=f"{playlist}/{path.name}")
+                    if mode == "formatted":
+                        zipped.writestr(f"{playlist}/.info", json.dumps(self._info(folder), ensure_ascii=False, indent=2))
+                        for path in [*files, *sidecars, *covers]:
+                            zipped.write(path, arcname=f"{playlist}/{path.name}")
+                    else:
+                        for number, path in enumerate(files, 1):
+                            title = safe_name(self._track(path.name, playlist)["title"])
+                            zipped.write(path, arcname=f"{playlist}/{number:02d} - {title}.mp3")
                 temporary.rename(archive)
             finally:
                 temporary.unlink(missing_ok=True)

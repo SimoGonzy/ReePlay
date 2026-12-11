@@ -73,7 +73,7 @@ export default function Network({ onPlay, onQueue, onRemoteTracks, activeTrack, 
   const open = async (peer: Peer) => {
     setOpenPeer(peer); setRemoteLibrary(null); setRemotePlayback(null); setPlaybackError(''); setSelectedPlaylist('all'); setQuery('')
     const catalog = await api<Library>(`/api/network/peers/${encodeURIComponent(peer.id)}/library`)
-    const marked = { playlists: catalog.playlists.map(item => ({ ...item, tracks: item.tracks.map(track => ({ ...track, remote: peer.id })) })), singles: catalog.singles.map(track => ({ ...track, remote: peer.id })) }
+    const marked = { playlists: catalog.playlists.map(item => ({ ...item, tracks: item.tracks.map(track => ({ ...track, remote: peer.id })) })), singles: catalog.singles.map(track => ({ ...track, remote: peer.id })), preferences: catalog.preferences || { title: 'Library' } }
     setRemoteLibrary(marked)
     onRemoteTracks([...marked.singles, ...marked.playlists.flatMap(item => item.tracks)])
   }

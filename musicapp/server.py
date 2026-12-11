@@ -14,6 +14,7 @@ from .pipeline import ImportManager
 from .network import ConnectRequest, InspectRequest, NetworkManager, PlaybackUpdate, ControlRequest
 from .storage import Library, prepare_content_layout
 from .themes import load_plugin_themes
+from .reveal import reveal_in_file_manager
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -67,6 +68,11 @@ class TransferRequest(BaseModel):
 
 class PermissionRequest(BaseModel):
     enabled: bool
+
+
+class TrackPathRequest(BaseModel):
+    playlist: str
+    file: str
 
 
 @app.get("/api/network/status")
@@ -228,7 +234,40 @@ def status():
 
 @app.get("/api/library")
 def list_library():
-    return {"playlists": library.list_playlists(), "singles": library.list_singles()}
+    return {"playlists": library.list_playlists(), "singles": library.list_singles(),
+            "preferences": library.library_preferences()}
+
+
+@app.put("/api/library/preferences")
+def edit_library(request: NameRequest):
+    try:
+        library.set_library_title(request.title)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return library.library_preferences()
+
+
+@app.put("/api/library/cover")
+async def set_library_cover(request: Request):
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > 4 * 1024 * 1024:
+            raise HTTPException(413, "Choose an image up to 4 MB.")
+    try:
+        library.set_library_cover(bytes(data))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return library.library_preferences()
+
+
+@app.get("/api/library/cover")
+def library_cover():
+    try:
+        file = library.library_cover_file()
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+    return FileResponse(file, media_type={".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}[file.suffix.lower()], headers={"X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/api/themes")
@@ -281,12 +320,22 @@ def delete_playlist(playlist: str, keep_tracks: bool = True):
     return {"ok": True}
 
 
+@app.get("/api/playlists/{playlist}/properties")
+def playlist_properties(playlist: str):
+    try:
+        return library.playlist_properties(playlist)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+
+
 @app.post("/api/playlists/{playlist}/export")
-def export_playlist(playlist: str):
+def export_playlist(playlist: str, mode: str = "formatted"):
     if imports.is_downloading_playlist(playlist):
         raise HTTPException(409, "Wait for this playlist's download to finish.")
     try:
-        archive = library.export_playlist(playlist, SHARE_ROOT)
+        archive = library.export_playlist(playlist, SHARE_ROOT, mode=mode)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except FileNotFoundError as exc:
@@ -331,6 +380,45 @@ def transfer_track(request: TransferRequest):
         raise HTTPException(404, str(exc))
     except FileExistsError as exc:
         raise HTTPException(409, str(exc))
+    return {"ok": True}
+
+
+@app.delete("/api/tracks/{playlist}/{filename}")
+def remove_track(playlist: str, filename: str):
+    try:
+        library.remove_track(playlist, filename)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+    return {"ok": True}
+
+
+@app.post("/api/reveal/track")
+def reveal_track(request: TrackPathRequest):
+    try:
+        path = library.track_file(request.playlist, request.file)
+        reveal_in_file_manager(path, select_file=True)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+    except OSError as exc:
+        raise HTTPException(503, str(exc))
+    return {"ok": True}
+
+
+@app.post("/api/reveal/playlist/{playlist}")
+def reveal_playlist(playlist: str):
+    try:
+        path = library.playlist_folder(playlist)
+        reveal_in_file_manager(path, select_file=False)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+    except OSError as exc:
+        raise HTTPException(503, str(exc))
     return {"ok": True}
 
 

@@ -14,4 +14,4 @@ The concept is a visual reference for the main screen. The actual interface uses
 
 A preliminary search on 26 November 2026 found an [entertainment platform named Reeplay](https://www.reeplay.app) and a [UK trademark application for Reeplay in software](https://www.ipo.gov.uk/t-tmj.htm/t-tmj/t-tmj/tm-journals/2025-036/jnl.pdf). Before publishing ReePlay as a brand, check name availability in the territories and categories relevant to you. This preliminary search is not a formal trademark clearance.
 
-The `Documents/MusicApp` data folder and some internal identifiers remain unchanged so the renamed app can read existing tracks, themes, and network pairings.
+From v0.6.2, the installed app uses `Documents/ReePlay` for its data and migrates an existing `Documents/MusicApp` folder when the new folder is absent. Some internal identifiers remain unchanged for compatibility.

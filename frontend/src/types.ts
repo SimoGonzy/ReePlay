@@ -20,6 +20,7 @@ export interface Playlist {
 export interface Library {
   playlists: Playlist[]
   singles: Track[]
+  preferences: { title: string; cover_version?: number | null }
 }
 
 export interface ImportJob {

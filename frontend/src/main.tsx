@@ -5,6 +5,7 @@ import { errorMessage, startDesktopBackend } from './backend'
 import './style.css'
 import './retro.css'
 import './visual-themes.css'
+import './release-062.css'
 
 const container = document.getElementById('root')
 if (!container) throw new Error('Root element is missing.')

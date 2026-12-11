@@ -5,7 +5,7 @@
     "linux": {
       "appimage": { "bundleMediaFramework": true },
       "deb": {
-        "recommends": ["gstreamer1.0-libav", "gstreamer1.0-plugins-good"],
+        "recommends": ["gstreamer1.0-libav", "gstreamer1.0-plugins-good", "xdg-utils"],
         "conflicts": ["music-app", "local-fm"],
         "replaces": ["music-app", "local-fm"]
       }
