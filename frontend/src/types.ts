@@ -14,6 +14,7 @@ export interface Playlist {
   lunghezza_minuti: number
   link_spotify: string
   cover_version?: number | null
+  theme_id?: string | null
   tracks: Track[]
 }
 

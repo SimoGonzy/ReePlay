@@ -4,19 +4,19 @@ ReePlay 0.7.0 extends the Liquid Glass controls around the music collection. The
 
 ## Layout
 
-- The sidebar holds Library, Local Network, playlists, Accessibility, updates, and the palette selector. Its two main destinations use a segmented glass navigation control; the playlist list stays a regular scrollable panel. Theme selection uses Glass Select. Accessibility uses Glass Checkbox and Switch.
+- The sidebar holds Library, Local Network, and playlists. Its compact footer shows the update state and opens **Settings**. The Settings dialog groups the app theme, Accessibility, and update controls. The playlist list scrolls without displaying scrollbars, and long names are shortened visually.
 - The top bar is dedicated to importing a Spotify or YouTube link. Import is disabled until a link is entered.
 - The collection hero shows the cover, title, track count, and collection actions. Starting playback there launches a center-origin Sweep across the page when graphics and motion settings allow it. Original theme illustrations and custom covers are retained.
 - The track table shows title, artist, duration, and actions. Its current song highlight and track/playlist context menus work as before. Glass Search filters only the open collection and offers matching tracks. Empty areas suppress the WebView's native browser menu.
 - The player keeps Shuffle, Previous, Play or Pause, Next, and Loop in a single keyboard-accessible control group. Seek, volume, and the queue remain beside it. Imports continue in a separate progress dock.
 - The seek and volume sliders show filled progress and reveal their current value on hover or keyboard focus. They remain native range inputs, so arrow keys continue to work.
-- Creating and editing a playlist use Glass Dialog. The name field receives focus, validation stays in the dialog, Escape cancels, and focus returns to the triggering control. Other dialogs are being migrated as their flows are refined.
+- Creating and editing a playlist use Glass Dialog. The editor can assign a theme to one playlist, including an installed custom theme. **Use app theme** removes the override. Escape cancels, and focus returns to the triggering control. Other dialogs are being migrated as their flows are refined.
 
 ## Full-screen listening
 
 Select the full-screen icon in the player bar or press **F** while focus is outside an input or button. ReePlay expands its desktop window and portals the listening view to the document body so the view fills the window without inherited layout margins or scrollbars. It presents current artwork over a CSS vinyl record, song details, playback controls, seek, and volume. The existing audio element remains mounted, so opening and closing the view does not restart the track. Press **Esc** or **Exit full screen** to return. The same view can be opened before selecting a track.
 
-The waveform, spinning vinyl, moving sleeve, expanding light rings, sweeping beam, and background glow are visual decoration, not a measured audio spectrum. A missing cover shows a small drifting starfield. The room has slow ambient motion even before a track starts; the effects become stronger during playback. Motion stops when reduced motion is selected in Accessibility or the operating system. The artwork comes from the current local or network track; no image service is needed.
+During playback, the bars use the browser's Web Audio `AnalyserNode` to show the actual frequency levels of the current track. The same audio element still plays the sound. If Web Audio is unavailable, the bars use a decorative animation. The vinyl turns slowly at rest and faster during playback; the sleeve, light rings, sweeping beam, and background glow add motion. A missing cover shows a small drifting starfield. Motion stops when reduced motion is selected in Settings or the operating system. The artwork comes from the current local or network track; no image service is needed.
 
 ## Components and source
 
@@ -30,10 +30,10 @@ The glass renderer uses one WebGL2 context for the controls. If WebGL2 is unavai
 
 Tab and Shift+Tab reach the interactive controls. The main navigation uses arrow keys as a segmented control; the grouped player buttons share a toolbar tab stop and support arrow, Home, and End keys. Icon-only controls have accessible names, disabled actions retain their state, and Shuffle and Loop expose `aria-pressed`. Existing playback shortcuts are listed in the [Quick start](../README.md#quick-start).
 
-The Accessibility menu can enlarge text, increase contrast, and reduce motion. The controls also respect the operating system's reduced-motion preference. The track list and panels remain ordinary DOM content, so they can be navigated without WebGL2.
+Settings can enlarge text, increase contrast, and reduce motion. The controls also respect the operating system's reduced-motion preference. The track list and panels remain ordinary DOM content, so they can be navigated without WebGL2.
 
-The sidebar checks for published updates at startup. It reports an available version and, on supported installations, a download progress bar after **Update now** is selected. See [Releases and in-app updates](updates.md) for package support and release steps.
+The app checks for published updates at startup. The sidebar reports whether the check succeeded or a newer release is available. The Settings dialog offers a manual check and, on supported installations, a download progress bar after **Update now** is selected. See [Releases and in-app updates](updates.md) for package support and release steps.
 
 ## Themes
 
-Dark is the default. Graphite 90, Vaporwave, Memphis Shapes, Stereo 2000, Coastal Sunset, and data-only user themes remain selectable from the palette. Adding a custom theme changes colour variables only; it cannot execute code. For manifest fields and examples, see [Themes and plugins](themes.md).
+Dark is the default. Graphite 90, Vaporwave, Memphis Shapes, Stereo 2000, Coastal Sunset, and data-only user themes remain selectable in Settings. A playlist theme overrides the app theme only while that playlist is open; leaving it restores the app theme. If an assigned custom theme is unavailable, ReePlay falls back to the app theme. Adding a custom theme changes colour variables only; it cannot execute code. For manifest fields and examples, see [Themes and plugins](themes.md).

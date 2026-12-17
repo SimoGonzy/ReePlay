@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Accessibility, ChevronDown, ChevronUp, CircleAlert, Copy, Download, FolderPlus, Home, Info, Link2, ListMusic, ListPlus, MoreVertical, Music2, Palette, Pencil, Play, Plus, Share2, Trash2, Volume2, Wifi } from 'lucide-react'
+import { Accessibility, ChevronDown, ChevronUp, CircleAlert, Copy, Download, FolderPlus, Home, Info, Link2, ListMusic, ListPlus, MoreVertical, Music2, Palette, Pencil, Play, Plus, Settings2, Share2, Trash2, Volume2, Wifi } from 'lucide-react'
 import Player from './Player'
 import Network from './Network'
 import { api, apiUrl, errorMessage } from './backend'
@@ -16,7 +16,7 @@ import { Switch } from './components/liquid-glass/controls/Switch'
 import { playWithSweep } from './playSweep'
 import useDialogFocus from './useDialogFocus'
 import TrackSearch from './TrackSearch'
-import UpdateControl from './UpdateControl'
+import UpdateControl, { useUpdateManager, type UpdateManager } from './UpdateControl'
 import { Button } from '@ui-sdk/react/button'
 
 const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -84,20 +84,23 @@ function NewPlaylistDialog({ onClose, onCreate }: { onClose: () => void; onCreat
   </GlassDialog>
 }
 
-function PlaylistEditor({ playlist, onClose, onSave }: { playlist: Playlist; onClose: () => void; onSave: (playlist: Playlist, title: string, file: File | null) => Promise<void> }) {
+function PlaylistEditor({ playlist, available, onClose, onSave }: { playlist: Playlist; available: Theme[]; onClose: () => void; onSave: (playlist: Playlist, title: string, file: File | null, themeId: string | null) => Promise<void> }) {
   const [title, setTitle] = useState(playlist.titolo)
   const [file, setFile] = useState<File | null>(null)
+  const [themeId, setThemeId] = useState(playlist.theme_id || '')
   const [busy, setBusy] = useState(false)
   return <GlassDialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
     <GlassDialogContent className="reeplay-glass-dialog">
       <GlassDialogIcon><Pencil size={24} /></GlassDialogIcon>
       <GlassDialogTitle>Edit playlist</GlassDialogTitle>
-      <GlassDialogDescription>Change the name or choose a new cover. Your audio files stay in place.</GlassDialogDescription>
-      <form className="reeplay-dialog-form" onSubmit={async e => { e.preventDefault(); setBusy(true); try { await onSave(playlist, title, file) } finally { setBusy(false) } }}>
+      <GlassDialogDescription>Give this playlist its own look. Your audio files stay in place.</GlassDialogDescription>
+      <form className="reeplay-dialog-form" onSubmit={async e => { e.preventDefault(); setBusy(true); try { await onSave(playlist, title, file, themeId || null) } finally { setBusy(false) } }}>
         <label htmlFor="edit-playlist-name">Name</label>
         <input id="edit-playlist-name" autoFocus className="reeplay-dialog-input" value={title} onChange={e => setTitle(e.target.value)} required maxLength={120} />
         <label htmlFor="edit-playlist-cover">Cover image (PNG, JPEG or WebP, up to 4 MB)</label>
         <input id="edit-playlist-cover" className="reeplay-dialog-file" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => setFile(e.target.files?.[0] || null)} />
+        <label htmlFor="edit-playlist-theme">Playlist theme</label>
+        <select id="edit-playlist-theme" className="reeplay-dialog-input" value={themeId} onChange={e => setThemeId(e.target.value)}><option value="">Use app theme</option>{available.map(theme => <option key={theme.id} value={theme.id}>{theme.name}</option>)}</select>
         <GlassDialogFooter>
           <GlassDialogClose type="button" disabled={busy}>Cancel</GlassDialogClose>
           <GlassButton type="submit" material="tinted" className="bg-[var(--accent)] text-[var(--accent-text)]" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save changes'}</GlassButton>
@@ -181,12 +184,28 @@ function AccessibilityOptions({ accent }: { accent: string }) {
     localStorage.setItem('reeplay-high-contrast', String(contrast))
     localStorage.setItem('reeplay-reduced-motion', String(motion))
   }, [large, contrast, motion])
-  return <details className="accessibility-picker"><summary><Accessibility size={18} /> Accessibility</summary><div className="accessibility-controls">
+  return <div className="accessibility-controls">
     <Checkbox label="Larger text" checked={large} onChange={setLarge} color={accent} size="sm" />
     <Checkbox label="Higher contrast" checked={contrast} onChange={setContrast} color={accent} size="sm" />
     <Switch label="Reduce motion" checked={motion} onChange={setMotion} color={accent} size="sm" />
     <p>Keyboard: Space play/pause, N next, P previous, Q queue, S shuffle, L loop, ←/→ seek 5 seconds.</p>
-  </div></details>
+  </div>
+}
+
+function SettingsDialog({ available, themeId, onThemeChange, accent, update, onClose }: { available: Theme[]; themeId: string; onThemeChange: (value: string) => void; accent: string; update: UpdateManager; onClose: () => void }) {
+  return <GlassDialog open onOpenChange={open => { if (!open) onClose() }}>
+    <GlassDialogContent className="reeplay-glass-dialog settings-dialog">
+      <GlassDialogIcon><Settings2 size={24} /></GlassDialogIcon>
+      <GlassDialogTitle>Settings</GlassDialogTitle>
+      <GlassDialogDescription>Personalize ReePlay and keep it current.</GlassDialogDescription>
+      <div className="settings-sections">
+        <section><h3><Palette size={17} /> Appearance</h3><ThemePicker available={available} selected={themeId} onSelect={onThemeChange} /></section>
+        <section><h3><Accessibility size={17} /> Accessibility</h3><AccessibilityOptions accent={accent} /></section>
+        <section><h3>Updates</h3><UpdateControl manager={update} /></section>
+      </div>
+      <GlassDialogFooter><GlassDialogClose type="button">Done</GlassDialogClose></GlassDialogFooter>
+    </GlassDialogContent>
+  </GlassDialog>
 }
 
 export default function App() {
@@ -216,6 +235,8 @@ export default function App() {
   const [context, setContext] = useState<ContextTarget | null>(null)
   const [shareNotice, setShareNotice] = useState<{ name: string; path: string; size: number } | null>(null)
   const [sharing, setSharing] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const updateManager = useUpdateManager()
   const [themeId, setThemeId] = useState(() => { const saved = localStorage.getItem('reeplay-theme'); if (saved) return saved; const previous = localStorage.getItem('musicapp-theme'); return previous && previous !== 'retro' && previous !== 'light' ? previous : 'dark' })
   const [plugins, setPlugins] = useState<Theme[] | null>(null)
   useEffect(() => setShareNotice(null), [selected])
@@ -227,9 +248,12 @@ export default function App() {
     const timer = setInterval(() => api<{ jobs: ImportJob[] }>('/api/jobs').then(data => { setJobs(data.jobs); const count = data.jobs.reduce((total, job) => total + job.downloaded, 0); if (count !== lastDownloaded.current) { lastDownloaded.current = count; refresh() } }).catch(() => {}), 1500)
     return () => clearInterval(timer)
   }, [])
+  const playlist = library.playlists.find(item => item.id === selected)
+  const availableThemes = [...themes, ...(plugins || [])]
+  const effectiveThemeId = playlist?.theme_id && availableThemes.some(item => item.id === playlist.theme_id) ? playlist.theme_id : themeId
   useEffect(() => {
-    if (themeId.startsWith('plugin:') && plugins === null) return
-    const theme = [...themes, ...(plugins || [])].find(item => item.id === themeId) || themes[0]
+    if (effectiveThemeId.startsWith('plugin:') && plugins === null) return
+    const theme = [...themes, ...(plugins || [])].find(item => item.id === effectiveThemeId) || themes[0]
     const root = document.documentElement
     root.dataset.theme = theme.id.startsWith('plugin:') ? 'plugin' : theme.id
     root.dataset.style = theme.style
@@ -239,9 +263,8 @@ export default function App() {
       if (theme.colors?.[color]) root.style.setProperty(variable, theme.colors[color])
       else root.style.removeProperty(variable)
     }
-    localStorage.setItem('reeplay-theme', theme.id)
-  }, [themeId, plugins])
-  const playlist = library.playlists.find(item => item.id === selected)
+    localStorage.setItem('reeplay-theme', themeId)
+  }, [themeId, effectiveThemeId, plugins])
   const allTracks = library.singles
   const playerTracks = useMemo(() => tracksForSource(playbackSource, library, remoteTracks), [playbackSource, library, remoteTracks])
   const active = activeTrack ? key(activeTrack) : null
@@ -258,7 +281,7 @@ export default function App() {
   const importLink = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setError(''); try { const job = await api<ImportJob>('/api/preview', post({ url })); setJobs(items => [job, ...items]); setUrl('') } catch (failure) { setError(errorMessage(failure)) } }
   const createPlaylist = async (title: string) => { const created = await api<{ id: string }>('/api/playlists', post({ title })); await refresh(); setSelected(created.id); setCreating(false) }
   const submitTransfer = async (track: Track, destination: string, newTitle: string, move: boolean) => { try { let target = destination; if (target === '__new') target = (await api<{ id: string }>('/api/playlists', post({ title: newTitle }))).id; await api('/api/tracks/transfer', post({ source: track.playlist || '_singles', file: track.file, destination: target, move })); setTransfer(null); await refresh(); if (destination === '__new') setSelected(target) } catch (failure) { setError(errorMessage(failure)) } }
-  const savePlaylist = async (item: Playlist, title: string, file: File | null) => { try { if (title.trim() !== item.titolo) await api(`/api/playlists/${encodeURIComponent(item.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) }); if (file) { if (file.size > 4 * 1024 * 1024) throw new Error('Choose an image up to 4 MB.'); await api(`/api/playlists/${encodeURIComponent(item.id)}/cover`, { method: 'PUT', body: file }) } setEditing(null); await refresh() } catch (failure) { setError(errorMessage(failure)) } }
+  const savePlaylist = async (item: Playlist, title: string, file: File | null, theme_id: string | null) => { try { if (title.trim() !== item.titolo || theme_id !== (item.theme_id || null)) await api(`/api/playlists/${encodeURIComponent(item.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, theme_id }) }); if (file) { if (file.size > 4 * 1024 * 1024) throw new Error('Choose an image up to 4 MB.'); await api(`/api/playlists/${encodeURIComponent(item.id)}/cover`, { method: 'PUT', body: file }) } setEditing(null); await refresh() } catch (failure) { setError(errorMessage(failure)) } }
   const saveLibrary = async (title: string, file: File | null) => { try { if (title.trim() !== library.preferences.title) await api('/api/library/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) }); if (file) { if (file.size > 4 * 1024 * 1024) throw new Error('Choose an image up to 4 MB.'); await api('/api/library/cover', { method: 'PUT', body: file }) } setEditingLibrary(false); await refresh() } catch (failure) { setError(errorMessage(failure)) } }
   const deletePlaylist = async (item: Playlist, keepTracks: boolean) => { try { await api(`/api/playlists/${encodeURIComponent(item.id)}?keep_tracks=${keepTracks}`, { method: 'DELETE' }); const updated = await api<Library>('/api/library'); setLibrary(updated); const present = new Set(updated.singles.map(key)); if (activeTrack && !activeTrack.remote && !present.has(key(activeTrack))) setActiveTrack(null); setManualQueue(items => items.filter(track => !!track.remote || present.has(key(track)))); if (playbackSource.kind === 'playlist' && playbackSource.id === item.id) setPlaybackSource({ kind: 'library' }); setDeleting(null); setShareNotice(null); setSelected('library') } catch (failure) { setError(errorMessage(failure)) } }
   const sharePlaylist = async (item: Playlist, mode: 'formatted' | 'audio_only') => { setSharing(true); setShareNotice(null); try { setShareNotice(await api<{ name: string; path: string; size: number }>(`/api/playlists/${encodeURIComponent(item.id)}/export?mode=${mode}`, { method: 'POST' })); setShareTarget(null) } catch (failure) { setError(errorMessage(failure)) } finally { setSharing(false) } }
@@ -278,13 +301,19 @@ export default function App() {
     { label: 'Remove', run: () => setDeleting(item), danger: true },
     { label: 'Show in file manager', run: () => { void revealPlaylist(item) } },
   ]
-  const activeTheme = [...themes, ...(plugins || [])].find(item => item.id === themeId)
-  const themeAccent = activeTheme?.colors?.accent || themeAccents[themeId] || '#2785f6'
+  const activeTheme = availableThemes.find(item => item.id === effectiveThemeId)
+  const themeAccent = activeTheme?.colors?.accent || themeAccents[effectiveThemeId] || '#2785f6'
   return <div className="app" onContextMenu={event => {
     const target = event.target as HTMLElement
     if (!target.closest('input,textarea,[contenteditable="true"],.track-row,.playlist-nav button')) event.preventDefault()
   }}>
-    <aside className="sidebar"><div className="brand"><img className="brand-wordmark" src="/images/reeplay-wordmark.svg" alt="ReePlay" /><small>LOCAL AUDIO SYSTEM</small></div><nav><GlassTabs aria-label="Main navigation" orientation="vertical" size="lg" className="sidebar-tabs" highlightClassName="bg-[var(--selected)]" value={selected === 'library' || selected === 'network' ? selected : null} onValueChange={setSelected} options={[{ value: 'library', label: 'Library', icon: <Home size={18} /> }, { value: 'network', label: 'Local Network', icon: <Wifi size={18} /> }]} /></nav><div className="sidebar-heading"><span>My playlists</span><GlassButton size="sm" material="tinted" className="sidebar-add bg-[var(--surface)] text-[var(--text)]" onClick={() => setCreating(true)} aria-label="Create playlist"><Plus size={17} /></GlassButton></div><div className="playlist-nav">{library.playlists.map(item => <GlassButton key={item.id} asChild size="sm" material="tinted"><button className={selected === item.id ? 'selected' : ''} onClick={() => setSelected(item.id)} onContextMenu={event => { event.preventDefault(); setContext({ kind: 'playlist', playlist: item, x: event.clientX, y: event.clientY }) }} onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setContext({ kind: 'playlist', playlist: item, x: rect.left + 20, y: rect.bottom }) } }} title={item.titolo}>{item.cover_version ? <img className="playlist-icon" src={apiUrl(`/api/playlists/${encodeURIComponent(item.id)}/cover?v=${item.cover_version}`)} alt="" /> : <ListMusic size={18} />}<span>{item.titolo}</span></button></GlassButton>)}</div><div className="sidebar-foot"><AccessibilityOptions accent={themeAccent} /><UpdateControl /><ThemePicker available={[...themes, ...(plugins || [])]} selected={themeId} onSelect={setThemeId} />{status && <div className="status-line"><span className={`status-dot ${status.ffmpeg ? '' : 'missing'}`} />{status.ffmpeg ? 'Ready to download' : 'FFmpeg missing'}</div>}</div></aside>
+    <aside className="sidebar">
+      <div className="brand"><img className="brand-wordmark" src="/images/reeplay-wordmark.svg" alt="ReePlay" /></div>
+      <nav><GlassTabs aria-label="Main navigation" orientation="vertical" size="lg" className="sidebar-tabs" highlightClassName="bg-[var(--selected)]" value={selected === 'library' || selected === 'network' ? selected : null} onValueChange={setSelected} options={[{ value: 'library', label: 'Library', icon: <Home size={18} /> }, { value: 'network', label: 'Local Network', icon: <Wifi size={18} /> }]} /></nav>
+      <div className="sidebar-heading"><span>My playlists</span><GlassButton size="sm" material="tinted" className="sidebar-add bg-[var(--surface)] text-[var(--text)]" onClick={() => setCreating(true)} aria-label="Create playlist"><Plus size={17} /></GlassButton></div>
+      <div className="playlist-nav">{library.playlists.map(item => <button key={item.id} className={selected === item.id ? 'selected' : ''} onClick={() => setSelected(item.id)} onContextMenu={event => { event.preventDefault(); setContext({ kind: 'playlist', playlist: item, x: event.clientX, y: event.clientY }) }} onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setContext({ kind: 'playlist', playlist: item, x: rect.left + 20, y: rect.bottom }) } }} title={item.titolo}>{item.cover_version ? <img className="playlist-icon" src={apiUrl(`/api/playlists/${encodeURIComponent(item.id)}/cover?v=${item.cover_version}`)} alt="" /> : <ListMusic size={18} />}<span>{item.titolo}</span></button>)}</div>
+      <div className="sidebar-foot"><button type="button" className="settings-trigger" onClick={() => setSettingsOpen(true)} aria-label="Open settings"><Settings2 size={19} /><span>Settings</span></button><span className="sidebar-update-status" aria-live="polite">{updateManager.available ? `Update ${updateManager.available.version} available` : updateManager.checking ? 'Checking for updates…' : updateManager.checked ? 'Version up to date' : 'Update check unavailable'}</span>{status && !status.ffmpeg && <span className="sidebar-warning">FFmpeg missing</span>}</div>
+    </aside>
     <div className="main"><form className="toolbar" onSubmit={importLink}><span className="toolbar-label">IMPORT A LINK</span><GlassInput className="toolbar-input w-full bg-[var(--surface)]" size="lg" material="tinted" start={<Link2 size={19} />} value={url} onValueChange={setUrl} placeholder="Paste a Spotify or YouTube link" aria-label="Spotify or YouTube link" clearable={false} /><GlassButton size="lg" material="tinted" className="bg-[var(--accent)] text-[var(--accent-text)]" disabled={!url.trim()} type="submit" icon={<Download size={17} />} iconPosition="start">Import</GlassButton></form>{error && <div className="error"><CircleAlert size={18} />{error}<GlassButton asChild size="sm" material="tinted"><button onClick={() => setError('')} aria-label="Dismiss error">×</button></GlassButton></div>}
       <div className="content">{selected === 'network' ? <Network onPlay={playRemote} onQueue={track => setManualQueue(items => [...items, track])} onRemoteTracks={setRemoteTracks} activeTrack={activeTrack} isPlaying={isPlaying} /> : <><header className={`content-head ${playlist ? 'is-playlist' : 'is-library'} ${!playlist && library.preferences.cover_version ? 'has-custom-cover' : ''}`}><div className="hero-cover"><Cover playlist={playlist} libraryCoverVersion={!playlist ? library.preferences.cover_version : null} large /></div><div className="collection-details"><span className="eyebrow">{playlist ? 'PLAYLIST' : 'LOCAL LIBRARY'}</span><h1>{playlist?.titolo || library.preferences.title}</h1><p>{playlist ? `${playlist.numero_canzoni} tracks · ${Math.round(playlist.lunghezza_minuti)} minutes` : `${allTracks.length} tracks on this device`}</p><div className="collection-actions">
   <GlassButton size="md" material="tinted" className="bg-[var(--accent)] text-[var(--accent-text)]" disabled={!display.length} onClick={event => playWithSweep(event.currentTarget, () => playLocal(display[0]))} icon={<Play size={16} fill="currentColor" />} iconPosition="start">Play</GlassButton>
@@ -295,5 +324,5 @@ export default function App() {
   </>}{!playlist && <GlassButton size="md" material="tinted" className="bg-[var(--surface)] text-[var(--text)]" onClick={() => setEditingLibrary(true)} icon={<Pencil size={16} />} iconPosition="start">Edit library</GlassButton>}
 </div></div></header>
 {shareNotice && playlist && <div className="share-notice" role="status"><strong>{shareNotice.name} is ready</strong><span>Archive saved without audio re-encoding at:</span><code>{shareNotice.path}</code><GlassButton asChild size="sm" material="tinted"><button className="secondary" onClick={() => void navigator.clipboard.writeText(shareNotice.path).catch(() => setError("Could not copy the path."))}><Copy size={15} /> Copy path</button></GlassButton></div>}<div className="library-tools"><h2>{playlist ? 'Playlist tracks' : 'All tracks'}</h2><TrackSearch key={selected} tracks={display} onQueryChange={setQuery} onPlay={playLocal} /></div>{filtered.length ? <div className="track-table local-tracks"><div className="track-head"><span>Title</span><span>Artist</span><span>Duration</span><span>Actions</span></div>{filtered.map(track => { const playingHere = isPlaying && active === key(track); return <div className={`track-row ${playingHere ? 'is-playing' : ''}`} key={key(track)} aria-current={playingHere ? 'true' : undefined} onDoubleClick={() => playLocal(track)} onContextMenu={event => { event.preventDefault(); setContext({ kind: 'track', track, x: event.clientX, y: event.clientY }) }} onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setContext({ kind: 'track', track, x: rect.left + 25, y: rect.bottom }) } }}><div className="track-title"><Cover track={track} /><Button onClick={() => playLocal(track)}>{track.title}</Button>{playingHere && <Volume2 className="playing-indicator" size={15} aria-label="Now playing" />}</div><span className="artist">{track.artist || '—'}</span><span className="track-duration">{time(track.duration)}</span><span className="row-actions"><Button className="row-action" onClick={() => setManualQueue(items => [...items, track])} title="Add to queue" aria-label={`Add ${track.title} to queue`}><ListPlus size={18} /></Button><Button className="row-action" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setContext({ kind: 'track', track, x: rect.right, y: rect.bottom }) }} title="Track actions" aria-label={`Actions for ${track.title}`}><MoreVertical size={18} /></Button></span></div> })}</div> : <div className="empty"><Music2 size={40} /><h2>{query ? 'No results' : 'Your library is empty'}</h2><p>{query ? 'Try another title or artist.' : 'Paste a Spotify or YouTube link above to get started.'}</p></div>}</>}</div>
-    </div><Player tracks={playerTracks} activeTrack={activeTrack} playRequest={playRequest} sourceLabel={sourceLabel} onTrackChange={setActiveTrack} onPlayingChange={setIsPlaying} manualQueue={manualQueue} setManualQueue={setManualQueue} /><JobsDock jobs={jobs} onDownload={async id => { try { await api(`/api/jobs/${id}/download`, { method: 'POST' }); setJobs((await api<{ jobs: ImportJob[] }>('/api/jobs')).jobs) } catch (failure) { setError(errorMessage(failure)) } }} dismissed={dismissed} onDismiss={id => setDismissed(items => [...items, id])} />{creating && <NewPlaylistDialog onClose={() => setCreating(false)} onCreate={createPlaylist} />}{context && <ContextMenu target={context} onClose={() => setContext(null)} actions={context.kind === 'track' ? trackActions(context.track) : playlistActions(context.playlist)} />}{transfer && <TransferDialog track={transfer} playlists={library.playlists} onClose={() => setTransfer(null)} onSubmit={submitTransfer} />}{editing && <PlaylistEditor playlist={editing} onClose={() => setEditing(null)} onSave={savePlaylist} />}{editingLibrary && <LibraryEditor title={library.preferences.title} onClose={() => setEditingLibrary(false)} onSave={saveLibrary} />}{deleting && <DeletePlaylistDialog playlist={deleting} onClose={() => setDeleting(null)} onDelete={deletePlaylist} />}{removingTrack && <RemoveTrackDialog track={removingTrack} fromPlaylist={!!removingTrack.playlist} onClose={() => setRemovingTrack(null)} onRemove={() => removeTrack(removingTrack)} />}{properties && <PlaylistPropertiesDialog title={properties.playlist.titolo} info={properties.info} size={properties.size} onClose={() => setProperties(null)} />}{shareTarget && <ShareDialog title={shareTarget.titolo} busy={sharing} onClose={() => setShareTarget(null)} onShare={mode => { void sharePlaylist(shareTarget, mode) }} />}{pendingPlay && <QueueChangeDialog count={manualQueue.length} onKeep={() => { startPlaying(pendingPlay.track, pendingPlay.source); setPendingPlay(null) }} onClear={() => { setManualQueue(() => []); startPlaying(pendingPlay.track, pendingPlay.source); setPendingPlay(null) }} onClose={() => setPendingPlay(null)} />}</div>
+    </div><Player tracks={playerTracks} activeTrack={activeTrack} playRequest={playRequest} sourceLabel={sourceLabel} onTrackChange={setActiveTrack} onPlayingChange={setIsPlaying} manualQueue={manualQueue} setManualQueue={setManualQueue} /><JobsDock jobs={jobs} onDownload={async id => { try { await api(`/api/jobs/${id}/download`, { method: 'POST' }); setJobs((await api<{ jobs: ImportJob[] }>('/api/jobs')).jobs) } catch (failure) { setError(errorMessage(failure)) } }} dismissed={dismissed} onDismiss={id => setDismissed(items => [...items, id])} />{settingsOpen && <SettingsDialog available={availableThemes} themeId={themeId} onThemeChange={setThemeId} accent={themeAccent} update={updateManager} onClose={() => setSettingsOpen(false)} />}{creating && <NewPlaylistDialog onClose={() => setCreating(false)} onCreate={createPlaylist} />}{context && <ContextMenu target={context} onClose={() => setContext(null)} actions={context.kind === 'track' ? trackActions(context.track) : playlistActions(context.playlist)} />}{transfer && <TransferDialog track={transfer} playlists={library.playlists} onClose={() => setTransfer(null)} onSubmit={submitTransfer} />}{editing && <PlaylistEditor playlist={editing} available={availableThemes} onClose={() => setEditing(null)} onSave={savePlaylist} />}{editingLibrary && <LibraryEditor title={library.preferences.title} onClose={() => setEditingLibrary(false)} onSave={saveLibrary} />}{deleting && <DeletePlaylistDialog playlist={deleting} onClose={() => setDeleting(null)} onDelete={deletePlaylist} />}{removingTrack && <RemoveTrackDialog track={removingTrack} fromPlaylist={!!removingTrack.playlist} onClose={() => setRemovingTrack(null)} onRemove={() => removeTrack(removingTrack)} />}{properties && <PlaylistPropertiesDialog title={properties.playlist.titolo} info={properties.info} size={properties.size} onClose={() => setProperties(null)} />}{shareTarget && <ShareDialog title={shareTarget.titolo} busy={sharing} onClose={() => setShareTarget(null)} onShare={mode => { void sharePlaylist(shareTarget, mode) }} />}{pendingPlay && <QueueChangeDialog count={manualQueue.length} onKeep={() => { startPlaying(pendingPlay.track, pendingPlay.source); setPendingPlay(null) }} onClear={() => { setManualQueue(() => []); startPlaying(pendingPlay.track, pendingPlay.source); setPendingPlay(null) }} onClose={() => setPendingPlay(null)} />}</div>
 }

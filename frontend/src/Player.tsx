@@ -32,6 +32,8 @@ interface Props {
 
 export default function Player({ tracks, activeTrack, playRequest, sourceLabel, onTrackChange, onPlayingChange, manualQueue, setManualQueue }: Props) {
   const audio = useRef<HTMLAudioElement>(null)
+  const audioContext = useRef<AudioContext | null>(null)
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null)
   const queueClose = useRef<HTMLButtonElement>(null)
   const queueTrigger = useRef<HTMLButtonElement>(null)
   const fullscreenTrigger = useRef<HTMLButtonElement>(null)
@@ -205,7 +207,26 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
 
   const seekTo = (value: number) => { if (audio.current) audio.current.currentTime = value; setCurrent(value) }
   const setPlayerVolume = (value: number) => { setVolume(value); if (audio.current) audio.current.volume = value }
+  useEffect(() => () => { void audioContext.current?.close().catch(() => undefined) }, [])
+  const enableVisualiser = () => {
+    if (!audio.current || !window.AudioContext) return
+    try {
+      if (!audioContext.current) {
+        const context = new AudioContext()
+        const source = context.createMediaElementSource(audio.current)
+        const node = context.createAnalyser()
+        node.fftSize = 512
+        node.smoothingTimeConstant = .76
+        source.connect(node)
+        node.connect(context.destination)
+        audioContext.current = context
+        setAnalyser(node)
+      }
+      void audioContext.current.resume().catch(() => undefined)
+    } catch { /* Playback remains available if visualisation is unsupported. */ }
+  }
   const enterFullscreen = async () => {
+    enableVisualiser()
     setFullscreenError('')
     try {
       await getCurrentWindow().setFullscreen(true)
@@ -283,7 +304,7 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
   return <>
     {queueOpen && <aside className="play-queue" id="playback-queue" aria-label="Playback queue"><div className="queue-heading"><div><span className="eyebrow">UP NEXT</span><h2>Playback queue</h2></div><GlassButton asChild size="sm" material="tinted"><button ref={queueClose} onClick={closeQueue} aria-label="Close queue"><X size={18} /></button></GlassButton></div><div className="queue-scroll"><section><div className="queue-section-title"><h3>Added by you <span>{manualQueue.length}</span></h3>{manualQueue.length > 0 && <GlassButton asChild size="sm" material="tinted"><button onClick={() => setManualQueue(() => [])} aria-label="Clear queued tracks"><Trash2 size={16} /> Clear</button></GlassButton>}</div>{manualQueue.length ? manualQueue.map((item, index) => <div className="queue-item manual" key={`${trackKey(item)}-${index}`}><QueueCover track={item} /><div className="queue-track-copy"><strong>{item.title}</strong><span>{item.artist || 'Unknown artist'}</span></div><time>{time(item.duration)}</time><GlassButton asChild size="sm" material="tinted"><button onClick={() => setManualQueue(items => items.filter((_, position) => position !== index))} aria-label={`Remove ${item.title} from queue`}><X size={16} /></button></GlassButton></div>) : <p className="queue-empty">Choose “Add to queue” on a track.</p>}</section><section><div className="queue-section-title"><h3>From {sourceLabel}</h3><span>{upcoming.length} remaining</span></div>{upcoming.map(item => <div className="queue-item collection" key={trackKey(item)}><QueueCover track={item} /><div className="queue-track-copy"><strong>{item.title}</strong><span>{item.artist || 'Unknown artist'}</span></div><time>{time(item.duration)}</time></div>)}{!upcoming.length && <p className="queue-empty">No more tracks in this cycle.</p>}</section></div></aside>}
     <div className="player">
-      <audio ref={audio} src={activeTrack ? trackUrl(activeTrack, 'media') : undefined} onTimeUpdate={event => setCurrent(event.currentTarget.currentTime)} onLoadedMetadata={event => setDuration(event.currentTarget.duration)} onEnded={() => advance(true)} onPause={() => setPlaying(false)} onError={() => { setPlaying(false); setAudioFailed(true) }} />
+      <audio ref={audio} crossOrigin="anonymous" src={activeTrack ? trackUrl(activeTrack, 'media') : undefined} onTimeUpdate={event => setCurrent(event.currentTarget.currentTime)} onLoadedMetadata={event => setDuration(event.currentTarget.duration)} onEnded={() => advance(true)} onPause={() => setPlaying(false)} onError={() => { setPlaying(false); setAudioFailed(true) }} />
       <div className="now"><div className="cover">{art && !artFailed ? <img src={art} alt="" onError={() => setArtFailed(true)} /> : <Music2 size={24} />}</div><div><strong>{activeTrack?.title || 'No track playing'}</strong><span>{audioFailed ? 'Track unavailable: check your connection' : activeTrack?.artist || 'Select a track'}</span></div></div>
       <div className="player-center">
         <div className="transport"><GlassButtonGroup aria-label="Playback controls" size="lg" material="tinted" className="glass-transport bg-[var(--surface)] text-[var(--text)]"><GlassButtonGroupItem className={shuffle ? 'active' : ''} onClick={() => setShuffle(value => !value)} aria-label="Shuffle current collection" title="Shuffle" aria-pressed={shuffle}><Shuffle size={18} /></GlassButtonGroupItem><GlassButtonGroupItem onClick={previous} disabled={!activeTrack} aria-label="Previous"><SkipBack size={18} fill="currentColor" /></GlassButtonGroupItem><GlassButtonGroupItem className="transport-primary" onClick={event => { if (playing) toggle(); else playWithSweep(event.currentTarget, toggle) }} disabled={!activeTrack} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</GlassButtonGroupItem><GlassButtonGroupItem onClick={() => advance()} disabled={!activeTrack} aria-label="Next"><SkipForward size={18} fill="currentColor" /></GlassButtonGroupItem><GlassButtonGroupItem className={loop ? 'active' : ''} onClick={() => setLoop(value => !value)} aria-label="Loop current collection" title="Loop" aria-pressed={loop}><Repeat2 size={18} /></GlassButtonGroupItem></GlassButtonGroup></div>
@@ -292,6 +313,6 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
       <div className="player-actions"><div className="volume"><Volume2 size={18} /><PlayerRange label="Volume" value={volume} max={1} step={.01} displayValue={`${Math.round(volume * 100)}%`} onChange={setPlayerVolume} /></div><GlassButton asChild size="sm" material="tinted"><button ref={fullscreenTrigger} className="fullscreen-trigger" onClick={() => void enterFullscreen()} aria-label="Open full-screen player" title="Full-screen player"><Maximize2 size={19} /></button></GlassButton><GlassButton asChild size="sm" material="tinted"><button ref={queueTrigger} className={`queue-trigger ${queueOpen ? 'active' : ''}`} onClick={() => setQueueOpen(value => !value)} aria-label="Show playback queue" aria-expanded={queueOpen} aria-controls="playback-queue" title="Playback queue"><ListMusic size={20} />{manualQueue.length > 0 && <span>{manualQueue.length}</span>}</button></GlassButton></div>
     </div>
     {fullscreenError && !immersive && <div className="fullscreen-error" role="alert">{fullscreenError}</div>}
-    {immersive && <ImmersivePlayer track={activeTrack} sourceLabel={sourceLabel} playing={playing} current={current} duration={duration} volume={volume} shuffle={shuffle} loop={loop} error={fullscreenError} onClose={() => void exitFullscreen()} onToggle={toggle} onPrevious={previous} onNext={() => advance()} onShuffle={() => setShuffle(value => !value)} onLoop={() => setLoop(value => !value)} onSeek={seekTo} onVolume={setPlayerVolume} />}
+    {immersive && <ImmersivePlayer track={activeTrack} sourceLabel={sourceLabel} playing={playing} analyser={analyser} current={current} duration={duration} volume={volume} shuffle={shuffle} loop={loop} error={fullscreenError} onClose={() => void exitFullscreen()} onToggle={toggle} onPrevious={previous} onNext={() => advance()} onShuffle={() => setShuffle(value => !value)} onLoop={() => setLoop(value => !value)} onSeek={seekTo} onVolume={setPlayerVolume} />}
   </>
 }

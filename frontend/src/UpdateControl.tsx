@@ -6,12 +6,13 @@ import { ArrowDownToLine, RefreshCw } from 'lucide-react'
 import { GlassButton } from './components/liquid-glass/glass-button'
 import { errorMessage, startDesktopBackend, stopDesktopBackend } from './backend'
 
-export default function UpdateControl() {
+export function useUpdateManager() {
   const [available, setAvailable] = useState<Update | null>(null)
   const [checking, setChecking] = useState(false)
   const [installing, setInstalling] = useState(false)
   const [supported, setSupported] = useState<boolean | null>(null)
   const [notice, setNotice] = useState('')
+  const [checked, setChecked] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const checkingRef = useRef(false)
 
@@ -23,9 +24,11 @@ export default function UpdateControl() {
     try {
       const found = await check()
       setAvailable(found)
+      setChecked(true)
       if (!found && showResult) setNotice('ReePlay is up to date.')
     } catch (error) {
-      if (showResult) setNotice(`Could not check for updates: ${errorMessage(error)}`)
+      setChecked(false)
+      setNotice(`Could not check for updates: ${errorMessage(error)}`)
     } finally {
       checkingRef.current = false
       setChecking(false)
@@ -68,7 +71,14 @@ export default function UpdateControl() {
     }
   }
 
-  if (!isTauri()) return null
+  return { available, checking, installing, supported, notice, progress, checked, checkForUpdates, installUpdate }
+}
+
+export type UpdateManager = ReturnType<typeof useUpdateManager>
+
+export default function UpdateControl({ manager }: { manager: UpdateManager }) {
+  const { available, checking, installing, supported, notice, progress, checkForUpdates, installUpdate } = manager
+  if (!isTauri()) return <p className="update-note">Update checks are available in the desktop app.</p>
   return <section className="update-control" aria-label="App updates">
     {available ? <>
       <p className="update-available"><ArrowDownToLine size={16} /> ReePlay {available.version} is available</p>

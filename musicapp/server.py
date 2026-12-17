@@ -54,6 +54,10 @@ class NameRequest(BaseModel):
     title: str
 
 
+class PlaylistEditRequest(NameRequest):
+    theme_id: str | None = None
+
+
 class AddRequest(BaseModel):
     file: str
     playlist: str
@@ -297,8 +301,12 @@ def add_to_playlist(request: AddRequest):
 
 
 @app.put("/api/playlists/{playlist}")
-def rename_playlist(playlist: str, request: NameRequest):
+def rename_playlist(playlist: str, request: PlaylistEditRequest):
     try:
+        if not request.title.strip():
+            raise ValueError("Enter a playlist name.")
+        if "theme_id" in request.model_fields_set:
+            library.set_playlist_theme(playlist, request.theme_id)
         library.rename_playlist(playlist, request.title)
     except ValueError as exc:
         raise HTTPException(400, str(exc))

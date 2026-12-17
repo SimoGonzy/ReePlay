@@ -26,6 +26,7 @@ interface Props {
   track: Track | null
   sourceLabel: string
   playing: boolean
+  analyser: AnalyserNode | null
   current: number
   duration: number
   volume: number
@@ -42,12 +43,32 @@ interface Props {
   onVolume: (value: number) => void
 }
 
-export default function ImmersivePlayer({ track, sourceLabel, playing, current, duration, volume, shuffle, loop, error, onClose, onToggle, onPrevious, onNext, onShuffle, onLoop, onSeek, onVolume }: Props) {
+export default function ImmersivePlayer({ track, sourceLabel, playing, analyser, current, duration, volume, shuffle, loop, error, onClose, onToggle, onPrevious, onNext, onShuffle, onLoop, onSeek, onVolume }: Props) {
   const layer = useRef<HTMLElement>(null)
+  const wave = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const [artFailed, setArtFailed] = useState(false)
   const art = track ? trackUrl(track, 'art') : null
   useEffect(() => setArtFailed(false), [art])
+  useEffect(() => {
+    if (!analyser || !playing || !wave.current) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.reducedMotion === 'true'
+    if (reduced) return
+    const columns = [...wave.current.querySelectorAll<HTMLSpanElement>('span')]
+    const spectrum = new Uint8Array(analyser.frequencyBinCount)
+    let frame = 0
+    const draw = () => {
+      analyser.getByteFrequencyData(spectrum)
+      columns.forEach((column, index) => {
+        const bucket = Math.min(spectrum.length - 1, Math.floor((index / columns.length) ** 1.65 * spectrum.length))
+        const level = Math.max(spectrum[bucket], spectrum[Math.min(bucket + 1, spectrum.length - 1)])
+        column.style.height = `${Math.max(7, Math.min(98, 7 + Math.pow(level / 255, .8) * 91))}%`
+      })
+      frame = requestAnimationFrame(draw)
+    }
+    draw()
+    return () => { cancelAnimationFrame(frame); columns.forEach(column => column.style.removeProperty('height')) }
+  }, [analyser, playing])
   useEffect(() => { closeButton.current?.focus() }, [])
   useEffect(() => {
     const bodyOverflow = document.body.style.overflow
@@ -77,7 +98,7 @@ export default function ImmersivePlayer({ track, sourceLabel, playing, current, 
         <span className="eyebrow">{track ? `PLAYING FROM ${sourceLabel}` : 'READY WHEN YOU ARE'}</span>
         <h1>{track?.title || 'Your music, full screen.'}</h1>
         <p>{track?.artist || 'Choose a track from your library to begin.'}</p>
-        <div className={`immersive-wave ${playing ? 'is-playing' : ''}`} aria-hidden="true">{bars.map((bar, index) => <span key={index} style={bar} />)}</div>
+        <div ref={wave} className={`immersive-wave ${playing ? 'is-playing' : ''} ${analyser ? 'has-analyser' : ''}`} aria-hidden="true">{bars.map((bar, index) => <span key={index} style={bar} />)}</div>
         <div className="immersive-seek"><div className="immersive-time"><span>{time(current)}</span><span>{time(duration || track?.duration)}</span></div><PlayerRange label="Seek position" className="immersive-progress" value={current} max={duration || 1} displayValue={time(current)} onChange={onSeek} /></div>
         <div className="immersive-controls" role="toolbar" aria-label="Full-screen playback controls">
           <GlassButton size="sm" material="tinted" className={shuffle ? 'is-active' : ''} onClick={onShuffle} aria-label="Shuffle current collection" aria-pressed={shuffle} title="Shuffle"><Shuffle size={22} /></GlassButton>

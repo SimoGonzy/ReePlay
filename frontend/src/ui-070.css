@@ -56,3 +56,41 @@
 .update-note { display: block; color: var(--muted); line-height: 1.4; font-size: 11px; }
 .update-progress { height: 5px; background: var(--surface); border-radius: 9px; overflow: hidden; }
 .update-progress span { display: block; height: 100%; background: var(--accent); transition: width 180ms ease; }
+
+/* Keep the sidebar narrow even when a playlist has a long name. */
+.sidebar{overflow:hidden}
+.playlist-nav{min-width:0;max-width:100%;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
+.playlist-nav::-webkit-scrollbar,.dialog::-webkit-scrollbar,.settings-sections::-webkit-scrollbar{display:none}
+.playlist-nav button{min-width:0;max-width:100%;overflow:hidden;flex-shrink:0;cursor:pointer}
+.playlist-nav button span{display:block;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar-foot{display:grid;gap:8px;min-width:0;padding:13px 3px 4px}
+.settings-trigger{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 11px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font:inherit;font-weight:650;text-align:left;cursor:pointer}
+.settings-trigger:hover{border-color:var(--accent);background:var(--selected)}
+.settings-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sidebar-update-status{padding:0 10px;color:var(--muted);font-size:11px;line-height:1.35}
+.sidebar-warning{padding:0 10px;color:var(--danger);font-size:11px}
+.settings-dialog{width:min(560px,calc(100vw - 32px))!important;max-width:none!important}
+.settings-sections{display:grid;gap:16px;width:100%;max-height:min(65dvh,610px);overflow-y:auto;scrollbar-width:none}
+.settings-sections section{min-width:0;padding:13px 15px;border:1px solid var(--border);border-radius:15px;background:color-mix(in srgb,var(--surface) 88%,transparent)}
+.settings-sections h3{display:flex;align-items:center;gap:8px;margin:0 0 11px;color:var(--text);font-size:14px}
+.settings-sections .theme-select{margin-bottom:0}
+.settings-sections .accessibility-controls{display:grid;gap:9px!important;min-width:0}
+.settings-sections .accessibility-controls p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
+.settings-sections .update-control{border:0;padding:0}
+.dialog{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 34px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.field input,.field select{min-width:0}
+.reeplay-glass-dialog{width:min(550px,calc(100vw - 32px))!important;max-width:none!important}
+.reeplay-dialog-form{gap:9px}
+.reeplay-dialog-file{max-width:100%;overflow:hidden}
+.track-glass-search input,.track-glass-search [role=combobox]{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;appearance:none!important}
+.track-glass-search input:focus,.track-glass-search input:focus-visible{border:0!important;outline:0!important;box-shadow:none!important}
+.track-glass-search{overflow:visible}
+.immersive-wave.has-analyser span{animation:none!important;transition:height 60ms linear;transform:none!important}
+.vinyl-disc{animation-play-state:running;animation-duration:24s}
+.vinyl-disc.is-spinning{animation-duration:4s}
+.vinyl-disc::after{content:"";position:absolute;inset:12%;border-radius:50%;background:conic-gradient(transparent 0 70%,#ffffff12 82%,transparent 93%);pointer-events:none}
+.immersive-artwork::after{content:"";position:absolute;right:-21%;top:0;width:31%;height:43%;border-top:5px solid color-mix(in srgb,var(--text) 45%,transparent);border-right:6px solid color-mix(in srgb,var(--text) 45%,transparent);border-radius:0 25px 0 0;transform-origin:90% 8%;transform:rotate(-15deg);transition:transform 1.2s ease;pointer-events:none;z-index:2;opacity:.7}
+.immersive-player.is-playing .immersive-artwork::after{transform:rotate(0)}
+@media(max-width:640px){.sidebar-foot{display:grid;padding:8px 0 2px}.settings-trigger{width:auto}.sidebar-update-status{display:none}.settings-dialog{width:calc(100vw - 24px)!important}}
+@media(prefers-reduced-motion:reduce){.vinyl-disc,.immersive-artwork::after{animation:none!important;transition:none!important}}
+:root[data-reduced-motion=true] .vinyl-disc,:root[data-reduced-motion=true] .immersive-artwork::after{animation:none!important;transition:none!important}

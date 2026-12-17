@@ -1,6 +1,6 @@
 # Releases and in-app updates
 
-ReePlay 0.7.0 introduces signed in-app updates. The app checks for a newer published GitHub Release when it opens. The sidebar also has **Check for updates**. It never installs an update without the listener choosing **Update now**.
+ReePlay 0.7.0 introduces signed in-app updates. The app checks for a newer published GitHub Release when it opens. The sidebar shows the result; **Settings → Updates** has **Check for updates**. It never installs an update without the listener choosing **Update now**.
 
 ## Supported packages
 
