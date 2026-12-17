@@ -4,8 +4,8 @@ ReePlay 0.7.0 extends the Liquid Glass controls around the music collection. The
 
 ## Layout
 
-- The sidebar holds Library, Local Network, and playlists. Its compact footer shows the update state and opens **Settings**. The Settings dialog groups the app theme, Accessibility, and update controls. The playlist list scrolls without displaying scrollbars, and long names are shortened visually.
-- The top bar is dedicated to importing a Spotify or YouTube link. Import is disabled until a link is entered.
+- The sidebar holds Library, Local Network, and playlists. Its compact footer shows the update state and opens **Settings**. The Settings dialog groups the app theme, Accessibility, and update controls. The playlist list scrolls without displaying scrollbars, and long names are shortened visually. The sidebar, playback queue, and player bar use the same translucent glass palette across all themes.
+- On Windows, the Spotify or YouTube import field sits inside ReePlay's custom title bar. The title bar retains a free drag area and the window controls. On Linux, where the system draws the title bar, the import field remains at the top of the app. Import is disabled until a link is entered.
 - The collection hero shows the cover, title, track count, and collection actions. Starting playback there launches a center-origin Sweep across the page when graphics and motion settings allow it. Original theme illustrations and custom covers are retained.
 - The track table shows title, artist, duration, and actions. Its current song highlight and track/playlist context menus work as before. Glass Search filters only the open collection and offers matching tracks. Empty areas suppress the WebView's native browser menu.
 - The player keeps Shuffle, Previous, Play or Pause, Next, and Loop in a single keyboard-accessible control group. Seek, volume, and the queue remain beside it. Imports continue in a separate progress dock.
@@ -36,4 +36,4 @@ The app checks for published updates at startup. The sidebar reports whether the
 
 ## Themes
 
-Dark is the default. Graphite 90, Vaporwave, Memphis Shapes, Stereo 2000, Coastal Sunset, and data-only user themes remain selectable in Settings. A playlist theme overrides the app theme only while that playlist is open; leaving it restores the app theme. If an assigned custom theme is unavailable, ReePlay falls back to the app theme. Adding a custom theme changes colour variables only; it cannot execute code. For manifest fields and examples, see [Themes and plugins](themes.md).
+Dark is the default. Graphite 90, Vaporwave, Memphis Shapes, Stereo 2000, Coastal Sunset, and data-only user themes remain selectable in Settings. The theme menu uses the Liquid Glass quick tempo. A playlist theme colors the main collection view while the sidebar, queue, title bar, and player bar keep their common glass appearance. Leaving the playlist restores the app theme in the collection view. If an assigned custom theme is unavailable, ReePlay falls back to the app theme. Adding a custom theme changes colour variables only; it cannot execute code. For manifest fields and examples, see [Themes and plugins](themes.md).

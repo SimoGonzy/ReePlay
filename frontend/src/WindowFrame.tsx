@@ -37,7 +37,7 @@ export default function WindowFrame({ children }: { children: ReactNode }) {
   }
 
   const dragOrMaximize = (event: MouseEvent<HTMLElement>) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
+    if (event.button !== 0 || (event.target as HTMLElement).closest('button,input,textarea,select,form,[data-no-drag]')) return
     if (event.detail === 2) toggleMaximize()
     else void appWindow.startDragging().catch(() => undefined)
   }
@@ -45,7 +45,7 @@ export default function WindowFrame({ children }: { children: ReactNode }) {
   return <div className="desktop-frame">
     <header className="window-titlebar" onMouseDown={dragOrMaximize}>
       <div className="window-titlebar-brand"><img src={iconUrl} alt="" /><span>ReePlay</span></div>
-      <div className="window-titlebar-space" />
+      <div className="window-titlebar-space" id="window-titlebar-import" data-no-drag="" />
       <div className="window-titlebar-controls">
         <Button type="button" aria-label="Minimize" title="Minimize" onClick={() => void appWindow.minimize()}><Minus size={17} /></Button>
         <Button type="button" aria-label={maximized ? 'Restore' : 'Maximize'} title={maximized ? 'Restore' : 'Maximize'} onClick={toggleMaximize}>{maximized ? <Copy size={14} /> : <Square size={14} />}</Button>

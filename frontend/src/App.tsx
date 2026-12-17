@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Accessibility, ChevronDown, ChevronUp, CircleAlert, Copy, Download, FolderPlus, Home, Info, Link2, ListMusic, ListPlus, MoreVertical, Music2, Palette, Pencil, Play, Plus, Settings2, Share2, Trash2, Volume2, Wifi } from 'lucide-react'
 import Player from './Player'
 import Network from './Network'
@@ -164,6 +165,7 @@ function QueueChangeDialog({ count, onKeep, onClear, onClose }: { count: number;
 
 function ThemePicker({ available, selected, onSelect }: { available: Theme[]; selected: string; onSelect: (id: string) => void }) {
   return <GlassSelect
+    tempo="quick"
     label={<span className="theme-select-label"><Palette size={16} /> Theme</span>}
     className="theme-select w-full"
     value={selected}
@@ -236,6 +238,8 @@ export default function App() {
   const [shareNotice, setShareNotice] = useState<{ name: string; path: string; size: number } | null>(null)
   const [sharing, setSharing] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [titlebarImport, setTitlebarImport] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => setTitlebarImport(document.getElementById('window-titlebar-import')), [])
   const updateManager = useUpdateManager()
   const [themeId, setThemeId] = useState(() => { const saved = localStorage.getItem('reeplay-theme'); if (saved) return saved; const previous = localStorage.getItem('musicapp-theme'); return previous && previous !== 'retro' && previous !== 'light' ? previous : 'dark' })
   const [plugins, setPlugins] = useState<Theme[] | null>(null)
@@ -303,6 +307,7 @@ export default function App() {
   ]
   const activeTheme = availableThemes.find(item => item.id === effectiveThemeId)
   const themeAccent = activeTheme?.colors?.accent || themeAccents[effectiveThemeId] || '#2785f6'
+  const importForm = <form className="toolbar" onSubmit={importLink}><span className="toolbar-label">IMPORT A LINK</span><GlassInput className="toolbar-input w-full bg-[var(--surface)]" size="lg" material="tinted" start={<Link2 size={19} />} value={url} onValueChange={setUrl} placeholder="Paste a Spotify or YouTube link" aria-label="Spotify or YouTube link" clearable={false} /><GlassButton size="lg" material="tinted" className="bg-[var(--accent)] text-[var(--accent-text)]" disabled={!url.trim()} type="submit" icon={<Download size={17} />} iconPosition="start">Import</GlassButton></form>
   return <div className="app" onContextMenu={event => {
     const target = event.target as HTMLElement
     if (!target.closest('input,textarea,[contenteditable="true"],.track-row,.playlist-nav button')) event.preventDefault()
@@ -314,7 +319,8 @@ export default function App() {
       <div className="playlist-nav">{library.playlists.map(item => <button key={item.id} className={selected === item.id ? 'selected' : ''} onClick={() => setSelected(item.id)} onContextMenu={event => { event.preventDefault(); setContext({ kind: 'playlist', playlist: item, x: event.clientX, y: event.clientY }) }} onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setContext({ kind: 'playlist', playlist: item, x: rect.left + 20, y: rect.bottom }) } }} title={item.titolo}>{item.cover_version ? <img className="playlist-icon" src={apiUrl(`/api/playlists/${encodeURIComponent(item.id)}/cover?v=${item.cover_version}`)} alt="" /> : <ListMusic size={18} />}<span>{item.titolo}</span></button>)}</div>
       <div className="sidebar-foot"><button type="button" className="settings-trigger" onClick={() => setSettingsOpen(true)} aria-label="Open settings"><Settings2 size={19} /><span>Settings</span></button><span className="sidebar-update-status" aria-live="polite">{updateManager.available ? `Update ${updateManager.available.version} available` : updateManager.checking ? 'Checking for updates…' : updateManager.checked ? 'Version up to date' : 'Update check unavailable'}</span>{status && !status.ffmpeg && <span className="sidebar-warning">FFmpeg missing</span>}</div>
     </aside>
-    <div className="main"><form className="toolbar" onSubmit={importLink}><span className="toolbar-label">IMPORT A LINK</span><GlassInput className="toolbar-input w-full bg-[var(--surface)]" size="lg" material="tinted" start={<Link2 size={19} />} value={url} onValueChange={setUrl} placeholder="Paste a Spotify or YouTube link" aria-label="Spotify or YouTube link" clearable={false} /><GlassButton size="lg" material="tinted" className="bg-[var(--accent)] text-[var(--accent-text)]" disabled={!url.trim()} type="submit" icon={<Download size={17} />} iconPosition="start">Import</GlassButton></form>{error && <div className="error"><CircleAlert size={18} />{error}<GlassButton asChild size="sm" material="tinted"><button onClick={() => setError('')} aria-label="Dismiss error">×</button></GlassButton></div>}
+    {titlebarImport && createPortal(importForm, titlebarImport)}
+    <div className="main">{!titlebarImport && importForm}{error && <div className="error"><CircleAlert size={18} />{error}<GlassButton asChild size="sm" material="tinted"><button onClick={() => setError('')} aria-label="Dismiss error">×</button></GlassButton></div>}
       <div className="content">{selected === 'network' ? <Network onPlay={playRemote} onQueue={track => setManualQueue(items => [...items, track])} onRemoteTracks={setRemoteTracks} activeTrack={activeTrack} isPlaying={isPlaying} /> : <><header className={`content-head ${playlist ? 'is-playlist' : 'is-library'} ${!playlist && library.preferences.cover_version ? 'has-custom-cover' : ''}`}><div className="hero-cover"><Cover playlist={playlist} libraryCoverVersion={!playlist ? library.preferences.cover_version : null} large /></div><div className="collection-details"><span className="eyebrow">{playlist ? 'PLAYLIST' : 'LOCAL LIBRARY'}</span><h1>{playlist?.titolo || library.preferences.title}</h1><p>{playlist ? `${playlist.numero_canzoni} tracks · ${Math.round(playlist.lunghezza_minuti)} minutes` : `${allTracks.length} tracks on this device`}</p><div className="collection-actions">
   <GlassButton size="md" material="tinted" className="bg-[var(--accent)] text-[var(--accent-text)]" disabled={!display.length} onClick={event => playWithSweep(event.currentTarget, () => playLocal(display[0]))} icon={<Play size={16} fill="currentColor" />} iconPosition="start">Play</GlassButton>
   {playlist && <>
