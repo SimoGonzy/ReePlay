@@ -2,11 +2,13 @@
 
 ReePlay uses a Tauri window containing the compiled React/TypeScript frontend. Images for **Vaporwave**, **Memphis Shapes**, **Stereo 2000**, and **Coastal Sunset** are stored in `frontend/public/images/`; Vite includes them in `frontend/dist/images/`.
 
-The 0.6.4 interface uses React 19, Tailwind CSS 4 utilities, and original Liquid Glass UI controls copied into `frontend/src/components/liquid-glass/`. `frontend/src/overhaul-064.css` applies the app layout and adapts those controls to ReePlay's theme variables; `frontend/src/playback-064.css` styles the name dialogs, range controls, and full-screen player. The native player, library data flow, and Python API are unchanged. The glass controls use WebGL2 when available and keep their CSS fallback and keyboard semantics when it is not. See [Interface and accessibility](interface.md).
+The 0.7.0 interface uses React 19, Tailwind CSS 4 utilities, and MIT-licensed Liquid Glass UI controls copied into `frontend/src/components/liquid-glass/`. `frontend/src/overhaul-064.css` and `frontend/src/playback-064.css` establish the desktop layout; `frontend/src/ui-070.css` adapts the new controls and full-screen animation to ReePlay's theme variables. The glass controls use WebGL2 when available and retain CSS fallbacks and keyboard semantics. See [Interface and accessibility](interface.md).
 
 On Windows, `frontend/src-tauri/tauri.windows.conf.json` disables the native title bar. `frontend/src/WindowFrame.tsx` displays ReePlay's title bar, uses theme variables, and handles dragging, double-click to maximize or restore, minimizing, and closing. The bar remains available if the Python engine fails to start. Linux retains the desktop's native title bar.
 
 The Python process in `backend_entry.py` is compiled with PyInstaller and packaged as a sidecar. At launch, it selects a free port on `127.0.0.1` and prints `MUSICAPP_PORT=<port>`; `frontend/src/backend.ts` waits for the API before mounting the interface. The API accepts requests only from local Tauri and development server origins. Closing the window requests the sidecar to shut down. On demand, the Local Network section starts a separate HTTPS service managed by `musicapp/network.py`.
+
+The 0.7.0 Tauri updater and process plugins check `releases/latest/download/latest.json` at startup. The frontend shows the available version and download progress; it stops the sidecar before installing and relaunching. The public verification key is embedded in `tauri.conf.json`; the private signing key belongs only in GitHub Actions secrets and an owner's private backup. A separate Tauri build overlay enables signed updater artifacts for releases, so ordinary local builds do not need the key. Windows NSIS and Linux AppImage can update in-app; `.deb` packages remain under APT. See [Releases and in-app updates](updates.md).
 
 ## Playback queue
 

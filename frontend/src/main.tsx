@@ -9,6 +9,7 @@ import './visual-themes.css'
 import './release-062.css'
 import './overhaul-064.css'
 import './playback-064.css'
+import './ui-070.css'
 
 const container = document.getElementById('root')
 if (!container) throw new Error('Root element is missing.')

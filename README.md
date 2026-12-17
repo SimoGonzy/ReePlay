@@ -4,13 +4,13 @@
 
 **Desktop music player for Windows and Linux.** Organize local tracks, import public playlists, listen offline, and share your library with other computers on the same network. The interface is built with React and TypeScript inside a Tauri window; the local engine uses Python. No ReePlay account or database is required.
 
-**Current source version: 0.6.4.**
+**Current source version: 0.7.0.**
 
 Download the latest published package and its release notes from [GitHub Releases](https://github.com/SimoGonzy/ReePlay/releases). The source tree can contain changes that have not yet been packaged.
 
 ![Illustrative Vaporwave theme preview with sample tracks](docs/theme-previews/vaporwave.png)
 
-> This repository contains the **source code and documentation**. Download installers and checksums from [GitHub Releases](https://github.com/SimoGonzy/ReePlay/releases). Theme previews use sample data and show the palettes before the 0.6.4 control refresh.
+> This repository contains the **source code and documentation**. Download installers from [GitHub Releases](https://github.com/SimoGonzy/ReePlay/releases). Theme previews use sample data and show the palettes before the 0.6.4 control refresh.
 
 ## Features
 
@@ -24,7 +24,8 @@ Download the latest published package and its release notes from [GitHub Release
 - **ZIP sharing:** **Share** offers a ReePlay archive with referenced MP3 files, `.info`, fallback metadata, and the cover, or an audio-only archive with title-named MP3 files and no JSON. Both use ZIP_STORED, so MP3 bytes are unchanged. The app shows the archive path in `content/share`.
 - **Receiving a ReePlay ZIP:** On another PC, extract the formatted archive's folder into `content/library` to make the playlist appear in ReePlay. The audio-only ZIP is for ordinary players. The [playlist sharing guide](docs/condivisione-playlist.md) explains both formats and deletion.
 - **Local network:** Another PC running ReePlay can stream your library after pairing with a code and verifying the certificate fingerprint. The remote player shows the host's current track, playback progress, Shuffle, Loop, and volume. The host can optionally enable one shared permission for paired PCs to control playback; it is off by default. Browsing the shared library is available in a collapsed section. Sharing must be enabled at each launch.
-- **Appearance:** **Dark** is the default theme. Version 0.6.4 gives the navigation, import field, collection actions, and player controls a glass interface while keeping the main panels readable. Change the Library heading and cover with **Edit library**; playlists have their own names and covers. The palette icon opens Graphite 90, Vaporwave, Memphis Shapes, Stereo 2000, Coastal Sunset, and the custom JSON themes described in [Themes and plugins](docs/themes.md). On Windows, the title bar follows the selected theme and includes the window controls. See the [interface guide](docs/interface.md) for implementation and accessibility details.
+- **Appearance:** **Dark** is the default theme. The collection actions and navigation use Liquid Glass UI controls. Version 0.7.0 adds a page sweep when starting playback from a collection, glass search and theme selection, and playlist creation and editing dialogs. The full-screen listening view fills the window and has a stronger animated background while music plays. The palette opens Graphite 90, Vaporwave, Memphis Shapes, Stereo 2000, Coastal Sunset, and custom JSON themes described in [Themes and plugins](docs/themes.md). See the [interface guide](docs/interface.md).
+- **Updates:** ReePlay checks GitHub Releases when it opens and shows an available update in the sidebar. Windows NSIS and Linux AppImage installations can update inside the app after the user chooses **Update now**. Linux `.deb` installations continue to use APT. See [Releases and in-app updates](docs/updates.md).
 - **File actions:** Right-click a track to add it to a playlist or queue, remove it, or reveal its MP3 in the file manager. Right-click a sidebar playlist to open it, inspect its `.info` properties and audio size, remove it, or open its folder. The same menus are available with the keyboard Context Menu key or Shift+F10.
 
 ReePlay is independent of Spotify, YouTube, and yt-dlp. A Spotify link identifies tracks; the audio is found on YouTube and may be a different version. Download only content you have the right to download and keep.
@@ -38,6 +39,8 @@ ReePlay is independent of Spotify, YouTube, and yt-dlp. A Spotify link identifie
 | Other Linux x64 distributions | `.AppImage` from GitHub Releases             | Run `chmod +x ReePlay_*.AppImage`, then launch the file. To add a command and menu icon, download `ReePlay.png` and `install-appimage.sh` from the same Release, keep all three files together, and run `sh install-appimage.sh`. |
 
 Packages built with this repository's scripts include **Python, yt-dlp, Node.js, FFmpeg, FFprobe**, and the libraries needed for local network sharing. End users do not need to install these separately. The `.deb` installs the system graphics libraries required by Tauri; the AppImage may require FUSE. An Internet connection is needed to search for and download new tracks.
+
+Install version 0.7.0 once using the package for your system to enable the built-in updater. Later published releases can be installed from the app on Windows and AppImage Linux. Updates are signed and verified before installation; music files remain in `Documents/ReePlay`. The `.deb` is updated manually. [Update and release guide](docs/updates.md).
 
 On Windows, enabling **Local Network** for the first time may trigger a Firewall prompt. Allow access **only on private networks**. The current installer works without administrator privileges and does not create an inbound rule; see [Firewall and networks](docs/rete-locale.md#firewall-and-networks).
 
@@ -111,7 +114,7 @@ docs/                        Guides and previews
 backend_entry.py             Packaged Python engine entry point
 ```
 
-On Windows, run `scripts\setup-windows.bat` and `scripts\build-windows.bat`. On Linux, run `sh scripts/setup-linux.sh` and `sh scripts/build-linux.sh`. On Windows with Docker Desktop for Linux, run `powershell -ExecutionPolicy Bypass -File scripts/build-linux-docker.ps1`. Installers are produced in `frontend/src-tauri/target/release/bundle/` or, with Docker, `dist-linux/`. Stage the packages and `SHA256SUMS.txt` locally in `dist-release/` for upload to GitHub Releases; that staging directory is excluded from Git. Builds download external tools with verified SHA-256 hashes; see [provenance and licenses](docs/third-party-binaries.md).
+On Windows, run `scripts\setup-windows.bat` and `scripts\build-windows.bat`. On Linux, run `sh scripts/setup-linux.sh` and `sh scripts/build-linux.sh`. On Windows with Docker Desktop for Linux, run `powershell -ExecutionPolicy Bypass -File scripts/build-linux-docker.ps1`. Installers are produced in `frontend/src-tauri/target/release/bundle/` or, with Docker, `dist-linux/`. For a public release, the tag-triggered [GitHub Actions workflow](docs/updates.md) builds signed packages, a draft Release, and `latest.json`. Builds download external tools with verified SHA-256 hashes; see [provenance and licenses](docs/third-party-binaries.md).
 
 To check the frontend after cloning:
 

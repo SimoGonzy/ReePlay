@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ReePlay",
   "mainBinaryName": "reeplay",
-  "version": "0.6.4",
+  "version": "0.7.0",
   "identifier": "dev.musicapp.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -13,6 +13,13 @@
   "app": {
     "windows": [{ "title": "ReePlay", "width": 1440, "height": 900, "minWidth": 900, "minHeight": 580 }],
     "security": { "csp": null }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI1MjM5QUU4REE3NENBRUIKUldUcnluVGE2Sm9qdFd5bTFJR29SVm9DQmVGa0ZTeHhHcmswenYvSTBhYXJmVTN5UjZGTDNObXgK",
+      "endpoints": ["https://github.com/SimoGonzy/ReePlay/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   },
   "bundle": {
     "active": true,

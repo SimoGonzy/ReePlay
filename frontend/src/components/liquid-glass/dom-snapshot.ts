@@ -11,6 +11,10 @@ const CORNERS = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'] as const
  * each corner's own two radii, which the canvas fits to the box as CSS does.
  */
 function radiusOf(style: CSSStyleDeclaration, w: number, h: number): Radius {
+  // Four corners alike, each a circle's: the shorthand says so in one read (it is one length then).
+  // Anything else, and a browser that gives no shorthand, is read corner by corner as before.
+  const all = style.borderRadius
+  if (all && !all.includes('%') && !all.includes(' ') && !all.includes('/')) return Math.min(parseFloat(all) || 0, w / 2, h / 2)
   const first = style.borderTopLeftRadius
   if (!first.includes('%') && !first.includes(' ') && first === style.borderTopRightRadius && first === style.borderBottomRightRadius && first === style.borderBottomLeftRadius)
     return Math.min(parseFloat(first) || 0, w / 2, h / 2)
@@ -772,16 +776,19 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
 
   const walk = (element: Element, parentOpacity: number, isDeferred = false, style = getComputedStyle(element), measured?: DOMRect) => {
     if (skip?.(element)) return
-    if (style.display === 'none' || style.visibility === 'hidden') return
+    // (Each of these is read once: a computed value is worked out again on every read.)
+    const display = style.display
+    if (display === 'none' || style.visibility === 'hidden') return
     const opacity = parentOpacity * Number(style.opacity)
     if (opacity < 0.01) return
-    if (!isDeferred && element !== root && (style.position === 'fixed' || style.position === 'sticky')) {
+    const position = isDeferred || element === root ? '' : style.position
+    if (position === 'fixed' || position === 'sticky') {
       deferred.push({ element, opacity: parentOpacity })
       found?.pinned.push(element)
       return
     }
     const drawChildren = () => {
-      const inFlexOrGrid = /flex|grid/.test(style.display)
+      const inFlexOrGrid = /flex|grid/.test(display)
       const children: { node: ChildNode; childStyle: CSSStyleDeclaration | null; layer: number; z: number; rect?: DOMRect }[] = []
       // What `content-visibility: hidden` or a closed <details> keeps out of sight still has its boxes:
       // none of it is painted (of a closed <details>, only its summary shows).
@@ -800,7 +807,8 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         // pinned to the viewport (it is met again at the end, and reported in `found`) and one
         // without a box of its own (`display: contents`).
         let rect: DOMRect | undefined
-        if (childStyle.position !== 'fixed' && childStyle.position !== 'sticky' && childStyle.display !== 'contents') {
+        const position = childStyle.position
+        if (position !== 'fixed' && position !== 'sticky' && childStyle.display !== 'contents') {
           rect = node.getBoundingClientRect()
           if (isEmpty(rect) || !intersects(rect)) continue
         }
@@ -817,7 +825,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         }
       }
     }
-    if (style.display === 'contents') {
+    if (display === 'contents') {
       drawChildren()
       return
     }
@@ -847,25 +855,21 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     try {
       // A mask that is one gradient weighs the element against what is under it.
       const mask = maskOf(style, box)
-      if (mask) paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren))
-      else paintBox(element, style, rect, box, opacity, drawChildren)
+      if (mask) paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren, display === 'inline'))
+      else paintBox(element, style, rect, box, opacity, drawChildren, display === 'inline')
     } finally {
       if (shape) ctx.restore()
     }
   }
-  const paintBox = (element: Element, style: CSSStyleDeclaration, rect: DOMRect, box: Box, opacity: number, drawChildren: () => void) => {
-    const radius = radiusOf(style, rect.width, rect.height)
-    // Frosted veil (backdrop-filter: blur): blur what is already painted beneath it first,
-    // otherwise text behind a translucent veil shows up sharp in the glass.
-    const backdropBlur = /blur\(([\d.]+)px\)/.exec(style.backdropFilter)
-    if (backdropBlur) blurBackdrop(ctx, box, radius, Number(backdropBlur[1]))
-    ctx.globalAlpha = opacity
+  /** A box's fill, its background images and its border. */
+  const paintFrame = (style: CSSStyleDeclaration, box: Box, rounded: () => Radius) => {
     // `background-clip: text` paints the background inside the letters only: no box.
     const hasBox = style.backgroundClip !== 'text'
-    if (hasBox && isVisibleColor(style.backgroundColor)) {
+    const fill = hasBox ? style.backgroundColor : ''
+    if (hasBox && isVisibleColor(fill)) {
       ctx.beginPath()
-      ctx.roundRect(box.x, box.y, box.w, box.h, radius)
-      ctx.fillStyle = style.backgroundColor
+      ctx.roundRect(box.x, box.y, box.w, box.h, rounded())
+      ctx.fillStyle = fill
       ctx.fill()
     }
     if (hasBox && style.backgroundImage !== 'none') {
@@ -881,7 +885,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       const area: Box = style.backgroundAttachment.includes('fixed') ? { x: -originX, y: -originY, w: innerWidth, h: innerHeight } : box
       ctx.save()
       ctx.beginPath()
-      ctx.roundRect(box.x, box.y, box.w, box.h, radius)
+      ctx.roundRect(box.x, box.y, box.w, box.h, rounded())
       ctx.clip()
       paintBackgrounds(ctx, style, area, bounds, onStale)
       ctx.restore()
@@ -900,14 +904,14 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         if (!(width > 0) || line === 'none' || !isVisibleColor(color) || (even && i > 0)) return
         ctx.save()
         ctx.beginPath()
-        if (even) ctx.roundRect(box.x + width / 2, box.y + width / 2, box.w - width, box.h - width, insetRadius(radius, width / 2))
+        if (even) ctx.roundRect(box.x + width / 2, box.y + width / 2, box.w - width, box.h - width, insetRadius(rounded(), width / 2))
         else {
           // A side of its own is a line down the middle of its band, longer than the band, cut where
           // the band ends: on a mitre where it meets a neighbour, square where it has none. The cut is
           // the band stretched to three times its depth, so that it takes nothing off the line's long edges.
           const [a, b, c, d] = [outer[i], outer[(i + 1) % 4], inner[(i + 1) % 4], inner[i]]
-          if (isRounded(radius)) {
-            ctx.roundRect(box.x, box.y, box.w, box.h, radius)
+          if (isRounded(rounded())) {
+            ctx.roundRect(box.x, box.y, box.w, box.h, rounded())
             ctx.clip()
             ctx.beginPath()
           }
@@ -926,6 +930,45 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         ctx.restore()
       })
     }
+  }
+  const paintBox = (element: Element, style: CSSStyleDeclaration, rect: DOMRect, box: Box, opacity: number, drawChildren: () => void, inline: boolean) => {
+    // The corners are read when something is first drawn to them: most boxes on the way down to
+    // the region have no fill, no border and nothing to cut, and their corners were read for nothing.
+    let corners: Radius | undefined
+    const rounded = () => (corners ??= radiusOf(style, rect.width, rect.height))
+    // Frosted veil (backdrop-filter: blur): blur what is already painted beneath it first,
+    // otherwise text behind a translucent veil shows up sharp in the glass.
+    const backdropBlur = /blur\(([\d.]+)px\)/.exec(style.backdropFilter)
+    if (backdropBlur) blurBackdrop(ctx, box, rounded(), Number(backdropBlur[1]))
+    ctx.globalAlpha = opacity
+    // An inline box that runs on over several lines is one long box cut where the lines break: each
+    // line shows its own stretch of the fill and the border, and only the two ends are closed (with
+    // `box-decoration-break: clone` each line is a whole box). `rect` is the box around all of them,
+    // and holds what stands before the box on its first line and after it on its last.
+    const lines = inline ? element.getClientRects() : undefined
+    if (lines && lines.length > 1) {
+      const whole = (style.boxDecorationBreak || style.getPropertyValue('-webkit-box-decoration-break')) === 'clone'
+      const rtl = style.direction === 'rtl'
+      let length = 0
+      for (const line of lines) length += line.width
+      let done = 0
+      for (const line of lines) {
+        const part: Box = { x: line.left - originX, y: line.top - originY, w: line.width, h: line.height }
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(part.x, part.y, part.w, part.h)
+        ctx.clip()
+        if (!whole) {
+          // The long box, laid so that this line's stretch of it is on the line.
+          part.x -= rtl ? length - done - line.width : done
+          part.w = length
+        }
+        done += line.width
+        let own: Radius | undefined
+        paintFrame(style, part, () => (own ??= radiusOf(style, part.w, part.h)))
+        ctx.restore()
+      }
+    } else paintFrame(style, box, rounded)
     if (element instanceof SVGSVGElement) {
       drawSvg(ctx, element, style.color, box, onStale, cacheKey)
       return
@@ -939,19 +982,19 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       if (!src) return
       // The element itself when the canvas stays readable, otherwise our own CORS copy.
       const image = element.complete && element.naturalWidth && isClean(element, src) ? element : imageCopy(src)
-      if (isLoaded(image, onStale) && isClean(image, src)) drawFitted(ctx, image, image.naturalWidth, image.naturalHeight, box, radius, style)
+      if (isLoaded(image, onStale) && isClean(image, src)) drawFitted(ctx, image, image.naturalWidth, image.naturalHeight, box, rounded(), style)
       return
     }
     if (element instanceof HTMLVideoElement) {
       // The current frame; `live` glass follows the playback.
-      if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, radius, style)
+      if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, rounded(), style)
       return
     }
     const clips = element !== root && style.overflow !== 'visible' && element !== document.body && element !== document.documentElement
     if (clips) {
       ctx.save()
       ctx.beginPath()
-      ctx.roundRect(box.x, box.y, box.w, box.h, radius)
+      ctx.roundRect(box.x, box.y, box.w, box.h, rounded())
       ctx.clip()
     }
     drawChildren()
