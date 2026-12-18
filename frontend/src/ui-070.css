@@ -127,3 +127,23 @@
 .window-titlebar-space .toolbar button{height:42px;white-space:nowrap}
 .desktop-frame .play-queue{top:58px}
 @media(max-width:920px){.window-titlebar-brand{flex-basis:var(--frame-sidebar-width)}.window-titlebar-space{padding:0 9px}}
+
+/* Give playlist names and the two sidebar actions a comfortable reading size. */
+:root[data-theme] .sidebar-heading{font-size:12px;letter-spacing:.1em}
+:root[data-theme] .sidebar .playlist-nav button{min-height:48px;gap:12px;font-size:15px;line-height:1.25}
+.playlist-nav .playlist-icon{width:26px;height:26px;flex-basis:26px}
+.playlist-nav svg{width:22px;height:22px;flex-basis:22px}
+.settings-trigger{min-height:44px;font-size:14px;gap:11px}
+.sidebar-update-status{display:flex;align-items:center;gap:8px;min-height:20px;font-size:11.5px;white-space:nowrap}
+.update-status-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#61d99d;box-shadow:0 0 7px currentColor;color:#61d99d}
+.sidebar-update-status.is-busy .update-status-dot{background:#f5c866;color:#f5c866}
+.sidebar-update-status.is-available .update-status-dot{background:#69b8ff;color:#69b8ff}
+.sidebar-update-status.is-error .update-status-dot{background:#f0747e;color:#f0747e}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* The glass remains translucent, but its reflection no longer washes out playback icons. */
+:root[data-theme] .player .transport .glass-transport{background:#152c40bd;border-color:#bad6ed30}
+:root[data-theme] .player .transport .glass-transport button{color:#d8e6f4}
+:root[data-theme] .player .transport .glass-transport button:hover{color:#fff}
+:root[data-theme] .player .transport .glass-transport button.active{color:#91d1ff}
+:root[data-theme] .player .transport .glass-transport button.transport-primary:not(:disabled){background:#78bbf22b;color:#e8f4ff}

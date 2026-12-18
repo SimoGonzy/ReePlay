@@ -19,6 +19,7 @@ import useDialogFocus from './useDialogFocus'
 import TrackSearch from './TrackSearch'
 import UpdateControl, { useUpdateManager, type UpdateManager } from './UpdateControl'
 import { Button } from '@ui-sdk/react/button'
+import { version as appVersion } from '../package.json'
 
 const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 const time = (seconds?: number): string => `${Math.floor((seconds || 0) / 60)}:${String(Math.floor((seconds || 0) % 60)).padStart(2, '0')}`
@@ -174,27 +175,19 @@ function ThemePicker({ available, selected, onSelect }: { available: Theme[]; se
   />
 }
 
-function AccessibilityOptions({ accent }: { accent: string }) {
-  const [large, setLarge] = useState(() => localStorage.getItem('reeplay-large-text') === 'true')
-  const [contrast, setContrast] = useState(() => localStorage.getItem('reeplay-high-contrast') === 'true')
-  const [motion, setMotion] = useState(() => localStorage.getItem('reeplay-reduced-motion') === 'true')
-  useEffect(() => {
-    document.documentElement.dataset.largeText = String(large)
-    document.documentElement.dataset.highContrast = String(contrast)
-    document.documentElement.dataset.reducedMotion = String(motion)
-    localStorage.setItem('reeplay-large-text', String(large))
-    localStorage.setItem('reeplay-high-contrast', String(contrast))
-    localStorage.setItem('reeplay-reduced-motion', String(motion))
-  }, [large, contrast, motion])
+type AccessibilityPreferences = { large: boolean; contrast: boolean; motion: boolean }
+
+function AccessibilityOptions({ accent, preferences, onChange }: { accent: string; preferences: AccessibilityPreferences; onChange: (value: AccessibilityPreferences) => void }) {
+  const { large, contrast, motion } = preferences
   return <div className="accessibility-controls">
-    <Checkbox label="Larger text" checked={large} onChange={setLarge} color={accent} size="sm" />
-    <Checkbox label="Higher contrast" checked={contrast} onChange={setContrast} color={accent} size="sm" />
-    <Switch label="Reduce motion" checked={motion} onChange={setMotion} color={accent} size="sm" />
+    <Checkbox label="Larger text" checked={large} onChange={value => onChange({ ...preferences, large: value })} color={accent} size="sm" />
+    <Checkbox label="Higher contrast" checked={contrast} onChange={value => onChange({ ...preferences, contrast: value })} color={accent} size="sm" />
+    <Switch label="Reduce motion" checked={motion} onChange={value => onChange({ ...preferences, motion: value })} color={accent} size="sm" />
     <p>Keyboard: Space play/pause, N next, P previous, Q queue, S shuffle, L loop, ←/→ seek 5 seconds.</p>
   </div>
 }
 
-function SettingsDialog({ available, themeId, onThemeChange, accent, update, onClose }: { available: Theme[]; themeId: string; onThemeChange: (value: string) => void; accent: string; update: UpdateManager; onClose: () => void }) {
+function SettingsDialog({ available, themeId, onThemeChange, accent, accessibility, onAccessibilityChange, update, onClose }: { available: Theme[]; themeId: string; onThemeChange: (value: string) => void; accent: string; accessibility: AccessibilityPreferences; onAccessibilityChange: (value: AccessibilityPreferences) => void; update: UpdateManager; onClose: () => void }) {
   return <GlassDialog open onOpenChange={open => { if (!open) onClose() }}>
     <GlassDialogContent className="reeplay-glass-dialog settings-dialog">
       <GlassDialogIcon><Settings2 size={24} /></GlassDialogIcon>
@@ -202,7 +195,7 @@ function SettingsDialog({ available, themeId, onThemeChange, accent, update, onC
       <GlassDialogDescription>Personalize ReePlay and keep it current.</GlassDialogDescription>
       <div className="settings-sections">
         <section><h3><Palette size={17} /> Appearance</h3><ThemePicker available={available} selected={themeId} onSelect={onThemeChange} /></section>
-        <section><h3><Accessibility size={17} /> Accessibility</h3><AccessibilityOptions accent={accent} /></section>
+        <section><h3><Accessibility size={17} /> Accessibility</h3><AccessibilityOptions accent={accent} preferences={accessibility} onChange={onAccessibilityChange} /></section>
         <section><h3>Updates</h3><UpdateControl manager={update} /></section>
       </div>
       <GlassDialogFooter><GlassDialogClose type="button">Done</GlassDialogClose></GlassDialogFooter>
@@ -241,6 +234,19 @@ export default function App() {
   const [titlebarImport, setTitlebarImport] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => setTitlebarImport(document.getElementById('window-titlebar-import')), [])
   const updateManager = useUpdateManager()
+  const [accessibility, setAccessibility] = useState<AccessibilityPreferences>(() => ({
+    large: localStorage.getItem('reeplay-large-text') === 'true',
+    contrast: localStorage.getItem('reeplay-high-contrast') === 'true',
+    motion: localStorage.getItem('reeplay-reduced-motion') === 'true',
+  }))
+  useLayoutEffect(() => {
+    document.documentElement.dataset.largeText = String(accessibility.large)
+    document.documentElement.dataset.highContrast = String(accessibility.contrast)
+    document.documentElement.dataset.reducedMotion = String(accessibility.motion)
+    localStorage.setItem('reeplay-large-text', String(accessibility.large))
+    localStorage.setItem('reeplay-high-contrast', String(accessibility.contrast))
+    localStorage.setItem('reeplay-reduced-motion', String(accessibility.motion))
+  }, [accessibility])
   const [themeId, setThemeId] = useState(() => { const saved = localStorage.getItem('reeplay-theme'); if (saved) return saved; const previous = localStorage.getItem('musicapp-theme'); return previous && previous !== 'retro' && previous !== 'light' ? previous : 'dark' })
   const [plugins, setPlugins] = useState<Theme[] | null>(null)
   useEffect(() => setShareNotice(null), [selected])
@@ -307,6 +313,9 @@ export default function App() {
   ]
   const activeTheme = availableThemes.find(item => item.id === effectiveThemeId)
   const themeAccent = activeTheme?.colors?.accent || themeAccents[effectiveThemeId] || '#2785f6'
+  const updateProblem = updateManager.notice.startsWith('Could not check for updates:') || updateManager.notice.startsWith('Update failed:')
+  const updateState = updateProblem ? 'error' : updateManager.checking || updateManager.installing ? 'busy' : updateManager.available ? 'available' : updateManager.checked ? 'current' : 'busy'
+  const updateDescription = updateProblem ? updateManager.notice : updateManager.installing ? 'Updating ReePlay' : updateManager.checking ? 'Checking for updates' : updateManager.available ? `Update ${updateManager.available.version} available` : updateManager.checked ? 'Version up to date' : 'Waiting for update check'
   const importForm = <form className="toolbar" onSubmit={importLink}><span className="toolbar-label">IMPORT A LINK</span><GlassInput className="toolbar-input w-full bg-[#14283db3]" size="md" material="tinted" optics={{ inner: .1, reflection: .08, caustic: .08, rim: .15, mirror: .1, shadow: .35, saturation: 1 }} start={<Link2 size={17} />} value={url} onValueChange={setUrl} placeholder="Paste a Spotify or YouTube link" aria-label="Spotify or YouTube link" clearable={false} /><GlassButton size="md" material="tinted" className="bg-[#42678da8] text-[#edf5ff]" disabled={!url.trim()} type="submit" icon={<Download size={16} />} iconPosition="start">Import</GlassButton></form>
   return <div className="app" onContextMenu={event => {
     const target = event.target as HTMLElement
@@ -316,7 +325,7 @@ export default function App() {
       <nav><GlassTabs aria-label="Main navigation" orientation="vertical" size="lg" className="sidebar-tabs" highlightClassName="bg-[var(--selected)]" value={selected === 'library' || selected === 'network' ? selected : null} onValueChange={setSelected} options={[{ value: 'library', label: 'Library', icon: <Home size={18} /> }, { value: 'network', label: 'Local Network', icon: <Wifi size={18} /> }]} /></nav>
       <div className="sidebar-heading"><span>My playlists</span><GlassButton size="sm" material="tinted" className="sidebar-add bg-[var(--surface)] text-[var(--text)]" onClick={() => setCreating(true)} aria-label="Create playlist"><Plus size={17} /></GlassButton></div>
       <div className="playlist-nav">{library.playlists.map(item => <button key={item.id} className={selected === item.id ? 'selected' : ''} onClick={() => setSelected(item.id)} onContextMenu={event => { event.preventDefault(); setContext({ kind: 'playlist', playlist: item, x: event.clientX, y: event.clientY }) }} onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setContext({ kind: 'playlist', playlist: item, x: rect.left + 20, y: rect.bottom }) } }} title={item.titolo}>{item.cover_version ? <img className="playlist-icon" src={apiUrl(`/api/playlists/${encodeURIComponent(item.id)}/cover?v=${item.cover_version}`)} alt="" /> : <ListMusic size={18} />}<span>{item.titolo}</span></button>)}</div>
-      <div className="sidebar-foot"><button type="button" className="settings-trigger" onClick={() => setSettingsOpen(true)} aria-label="Open settings"><Settings2 size={19} /><span>Settings</span></button><span className="sidebar-update-status" aria-live="polite">{updateManager.available ? `Update ${updateManager.available.version} available` : updateManager.checking ? 'Checking for updates…' : updateManager.checked ? 'Version up to date' : 'Update check unavailable'}</span>{status && !status.ffmpeg && <span className="sidebar-warning">FFmpeg missing</span>}</div>
+      <div className="sidebar-foot"><button type="button" className="settings-trigger" onClick={() => setSettingsOpen(true)} aria-label="Open settings"><Settings2 size={20} /><span>Settings</span></button><span className={`sidebar-update-status is-${updateState}`} role="status" title={updateDescription}><span className="update-status-dot" aria-hidden="true" />ReePlay v{appVersion}<span className="visually-hidden"> · {updateDescription}</span></span>{status && !status.ffmpeg && <span className="sidebar-warning">FFmpeg missing</span>}</div>
     </aside>
     {titlebarImport && createPortal(importForm, titlebarImport)}
     <div className="main">{!titlebarImport && importForm}{error && <div className="error"><CircleAlert size={18} />{error}<GlassButton asChild size="sm" material="tinted"><button onClick={() => setError('')} aria-label="Dismiss error">×</button></GlassButton></div>}
@@ -329,5 +338,5 @@ export default function App() {
   </>}{!playlist && <GlassButton size="md" material="tinted" className="bg-[var(--surface)] text-[var(--text)]" onClick={() => setEditingLibrary(true)} icon={<Pencil size={16} />} iconPosition="start">Edit library</GlassButton>}
 </div></div></header>
 {shareNotice && playlist && <div className="share-notice" role="status"><strong>{shareNotice.name} is ready</strong><span>Archive saved without audio re-encoding at:</span><code>{shareNotice.path}</code><GlassButton asChild size="sm" material="tinted"><button className="secondary" onClick={() => void navigator.clipboard.writeText(shareNotice.path).catch(() => setError("Could not copy the path."))}><Copy size={15} /> Copy path</button></GlassButton></div>}<div className="library-tools"><h2>{playlist ? 'Playlist tracks' : 'All tracks'}</h2><TrackSearch key={selected} tracks={display} onQueryChange={setQuery} onPlay={playLocal} /></div>{filtered.length ? <div className="track-table local-tracks"><div className="track-head"><span>Title</span><span>Artist</span><span>Duration</span><span>Actions</span></div>{filtered.map(track => { const playingHere = isPlaying && active === key(track); return <div className={`track-row ${playingHere ? 'is-playing' : ''}`} key={key(track)} aria-current={playingHere ? 'true' : undefined} onDoubleClick={() => playLocal(track)} onContextMenu={event => { event.preventDefault(); setContext({ kind: 'track', track, x: event.clientX, y: event.clientY }) }} onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); setContext({ kind: 'track', track, x: rect.left + 25, y: rect.bottom }) } }}><div className="track-title"><Cover track={track} /><Button onClick={() => playLocal(track)}>{track.title}</Button>{playingHere && <Volume2 className="playing-indicator" size={15} aria-label="Now playing" />}</div><span className="artist">{track.artist || '—'}</span><span className="track-duration">{time(track.duration)}</span><span className="row-actions"><Button className="row-action" onClick={() => setManualQueue(items => [...items, track])} title="Add to queue" aria-label={`Add ${track.title} to queue`}><ListPlus size={18} /></Button><Button className="row-action" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setContext({ kind: 'track', track, x: rect.right, y: rect.bottom }) }} title="Track actions" aria-label={`Actions for ${track.title}`}><MoreVertical size={18} /></Button></span></div> })}</div> : <div className="empty"><Music2 size={40} /><h2>{query ? 'No results' : 'Your library is empty'}</h2><p>{query ? 'Try another title or artist.' : 'Paste a Spotify or YouTube link above to get started.'}</p></div>}</>}</div>
-    </div><Player tracks={playerTracks} activeTrack={activeTrack} playRequest={playRequest} sourceLabel={sourceLabel} onTrackChange={setActiveTrack} onPlayingChange={setIsPlaying} manualQueue={manualQueue} setManualQueue={setManualQueue} /><JobsDock jobs={jobs} onDownload={async id => { try { await api(`/api/jobs/${id}/download`, { method: 'POST' }); setJobs((await api<{ jobs: ImportJob[] }>('/api/jobs')).jobs) } catch (failure) { setError(errorMessage(failure)) } }} dismissed={dismissed} onDismiss={id => setDismissed(items => [...items, id])} />{settingsOpen && <SettingsDialog available={availableThemes} themeId={themeId} onThemeChange={setThemeId} accent={themeAccent} update={updateManager} onClose={() => setSettingsOpen(false)} />}{creating && <NewPlaylistDialog onClose={() => setCreating(false)} onCreate={createPlaylist} />}{context && <ContextMenu target={context} onClose={() => setContext(null)} actions={context.kind === 'track' ? trackActions(context.track) : playlistActions(context.playlist)} />}{transfer && <TransferDialog track={transfer} playlists={library.playlists} onClose={() => setTransfer(null)} onSubmit={submitTransfer} />}{editing && <PlaylistEditor playlist={editing} available={availableThemes} onClose={() => setEditing(null)} onSave={savePlaylist} />}{editingLibrary && <LibraryEditor title={library.preferences.title} onClose={() => setEditingLibrary(false)} onSave={saveLibrary} />}{deleting && <DeletePlaylistDialog playlist={deleting} onClose={() => setDeleting(null)} onDelete={deletePlaylist} />}{removingTrack && <RemoveTrackDialog track={removingTrack} fromPlaylist={!!removingTrack.playlist} onClose={() => setRemovingTrack(null)} onRemove={() => removeTrack(removingTrack)} />}{properties && <PlaylistPropertiesDialog title={properties.playlist.titolo} info={properties.info} size={properties.size} onClose={() => setProperties(null)} />}{shareTarget && <ShareDialog title={shareTarget.titolo} busy={sharing} onClose={() => setShareTarget(null)} onShare={mode => { void sharePlaylist(shareTarget, mode) }} />}{pendingPlay && <QueueChangeDialog count={manualQueue.length} onKeep={() => { startPlaying(pendingPlay.track, pendingPlay.source); setPendingPlay(null) }} onClear={() => { setManualQueue(() => []); startPlaying(pendingPlay.track, pendingPlay.source); setPendingPlay(null) }} onClose={() => setPendingPlay(null)} />}</div>
+    </div><Player tracks={playerTracks} activeTrack={activeTrack} playRequest={playRequest} sourceLabel={sourceLabel} onTrackChange={setActiveTrack} onPlayingChange={setIsPlaying} manualQueue={manualQueue} setManualQueue={setManualQueue} /><JobsDock jobs={jobs} onDownload={async id => { try { await api(`/api/jobs/${id}/download`, { method: 'POST' }); setJobs((await api<{ jobs: ImportJob[] }>('/api/jobs')).jobs) } catch (failure) { setError(errorMessage(failure)) } }} dismissed={dismissed} onDismiss={id => setDismissed(items => [...items, id])} />{settingsOpen && <SettingsDialog available={availableThemes} themeId={themeId} onThemeChange={setThemeId} accent={themeAccent} accessibility={accessibility} onAccessibilityChange={setAccessibility} update={updateManager} onClose={() => setSettingsOpen(false)} />}{creating && <NewPlaylistDialog onClose={() => setCreating(false)} onCreate={createPlaylist} />}{context && <ContextMenu target={context} onClose={() => setContext(null)} actions={context.kind === 'track' ? trackActions(context.track) : playlistActions(context.playlist)} />}{transfer && <TransferDialog track={transfer} playlists={library.playlists} onClose={() => setTransfer(null)} onSubmit={submitTransfer} />}{editing && <PlaylistEditor playlist={editing} available={availableThemes} onClose={() => setEditing(null)} onSave={savePlaylist} />}{editingLibrary && <LibraryEditor title={library.preferences.title} onClose={() => setEditingLibrary(false)} onSave={saveLibrary} />}{deleting && <DeletePlaylistDialog playlist={deleting} onClose={() => setDeleting(null)} onDelete={deletePlaylist} />}{removingTrack && <RemoveTrackDialog track={removingTrack} fromPlaylist={!!removingTrack.playlist} onClose={() => setRemovingTrack(null)} onRemove={() => removeTrack(removingTrack)} />}{properties && <PlaylistPropertiesDialog title={properties.playlist.titolo} info={properties.info} size={properties.size} onClose={() => setProperties(null)} />}{shareTarget && <ShareDialog title={shareTarget.titolo} busy={sharing} onClose={() => setShareTarget(null)} onShare={mode => { void sharePlaylist(shareTarget, mode) }} />}{pendingPlay && <QueueChangeDialog count={manualQueue.length} onKeep={() => { startPlaying(pendingPlay.track, pendingPlay.source); setPendingPlay(null) }} onClear={() => { setManualQueue(() => []); startPlaying(pendingPlay.track, pendingPlay.source); setPendingPlay(null) }} onClose={() => setPendingPlay(null)} />}</div>
 }

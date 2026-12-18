@@ -40,7 +40,10 @@ export default function AudioSpectrum({ analyser, playing, className }: Props) {
       if (timestamp - lastDraw < 33 || !width || !height || document.hidden) return
       lastDraw = timestamp
 
-      const count = Math.max(48, Math.min(120, Math.floor(width / 7)))
+      const compact = className === 'player-spectrum'
+      const count = compact
+        ? Math.max(64, Math.min(210, Math.floor(width / 5.5)))
+        : Math.max(48, Math.min(120, Math.floor(width / 7)))
       if (levels.length !== count) levels = Array(count).fill(0)
       const quiet = reducedMotion.matches || document.documentElement.dataset.reducedMotion === 'true'
       const live = playing && !quiet && !!spectrum && analyser?.context.state === 'running'
@@ -52,7 +55,9 @@ export default function AudioSpectrum({ analyser, playing, className }: Props) {
 
       context.clearRect(0, 0, width, height)
       context.strokeStyle = getComputedStyle(canvas).color
-      context.lineWidth = Math.max(1.5, Math.min(3.2, width / count * .31))
+      context.lineWidth = compact
+        ? Math.max(2.4, Math.min(4.2, width / count * .52))
+        : Math.max(1.5, Math.min(3.2, width / count * .31))
       context.lineCap = 'round'
       const baseline = height * .82
       const binWidth = spectrum && analyser ? analyser.context.sampleRate / analyser.fftSize : 1
@@ -89,7 +94,7 @@ export default function AudioSpectrum({ analyser, playing, className }: Props) {
     observer.observe(canvas)
     frame = requestAnimationFrame(draw)
     return () => { cancelAnimationFrame(frame); observer.disconnect() }
-  }, [analyser, playing])
+  }, [analyser, playing, className])
 
   return <canvas ref={canvasRef} className={className} aria-hidden="true" />
 }
