@@ -27,6 +27,7 @@ export default function TrackSearch({ tracks, onQueryChange, onPlay, label = 'Se
     placeholder="Search tracks or artists"
     className="track-glass-search w-full"
     material="tinted"
+    optics={{ inner: .1, reflection: .08, caustic: .08, rim: .15, mirror: .1, shadow: .35, saturation: 1 }}
     onQueryChange={onQueryChange}
     onAction={item => { const track = tracks.find(candidate => trackKey(candidate) === item.value); if (track) onPlay(track) }}
     layers={layers}

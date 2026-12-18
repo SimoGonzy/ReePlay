@@ -7,9 +7,9 @@ import type { Track } from './types'
 import { trackKey, trackUrl } from './tracks'
 import { GlassButtonGroup, GlassButtonGroupItem } from './components/liquid-glass/glass-button-group'
 import ImmersivePlayer from './ImmersivePlayer'
+import AudioSpectrum from './AudioSpectrum'
 import PlayerRange from './PlayerRange'
 import { GlassButton } from './components/liquid-glass/glass-button'
-import { playWithSweep } from './playSweep'
 
 const time = (seconds?: number): string => `${Math.floor((seconds || 0) / 60)}:${String(Math.floor((seconds || 0) % 60)).padStart(2, '0')}`
 
@@ -201,7 +201,7 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
   previousRef.current = previous
   const toggle = () => {
     if (!activeTrack || !audio.current) return
-    if (audio.current.paused) audio.current.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+    if (audio.current.paused) { enableVisualiser(); audio.current.play().then(() => setPlaying(true)).catch(() => setPlaying(false)) }
     else { audio.current.pause(); setPlaying(false) }
   }
 
@@ -222,10 +222,11 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
         audioContext.current = context
         setAnalyser(node)
       }
-      void audioContext.current.resume().catch(() => undefined)
+      if (audioContext.current.state === 'suspended') void audioContext.current.resume().catch(() => undefined)
     } catch { /* Playback remains available if visualisation is unsupported. */ }
   }
   const enterFullscreen = async () => {
+    if (!playing || !activeTrack) return
     enableVisualiser()
     setFullscreenError('')
     try {
@@ -242,6 +243,7 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
     }
     setQueueOpen(false)
     setImmersive(true)
+    if (audioContext.current?.state === 'suspended') void audioContext.current.resume().catch(() => undefined)
   }
   const exitFullscreen = async () => {
     try {
@@ -281,7 +283,7 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
       else if (event.key.toLowerCase() === 'q') { if (queueOpen) closeQueue(); else setQueueOpen(true) }
       else if (event.key.toLowerCase() === 's') setShuffle(value => !value)
       else if (event.key.toLowerCase() === 'l') setLoop(value => !value)
-      else if (event.key.toLowerCase() === 'f') { if (immersive) void exitFullscreen(); else void enterFullscreen() }
+      else if (event.key.toLowerCase() === 'f') { if (immersive) void exitFullscreen(); else if (playing && activeTrack) void enterFullscreen() }
       else if (event.key === 'ArrowRight' && audio.current) audio.current.currentTime = Math.min(audio.current.duration || 0, audio.current.currentTime + 5)
       else if (event.key === 'ArrowLeft' && audio.current) audio.current.currentTime = Math.max(0, audio.current.currentTime - 5)
     }
@@ -304,13 +306,14 @@ export default function Player({ tracks, activeTrack, playRequest, sourceLabel, 
   return <>
     {queueOpen && <aside className="play-queue" id="playback-queue" aria-label="Playback queue"><div className="queue-heading"><div><span className="eyebrow">UP NEXT</span><h2>Playback queue</h2></div><GlassButton asChild size="sm" material="tinted"><button ref={queueClose} onClick={closeQueue} aria-label="Close queue"><X size={18} /></button></GlassButton></div><div className="queue-scroll"><section><div className="queue-section-title"><h3>Added by you <span>{manualQueue.length}</span></h3>{manualQueue.length > 0 && <GlassButton asChild size="sm" material="tinted"><button onClick={() => setManualQueue(() => [])} aria-label="Clear queued tracks"><Trash2 size={16} /> Clear</button></GlassButton>}</div>{manualQueue.length ? manualQueue.map((item, index) => <div className="queue-item manual" key={`${trackKey(item)}-${index}`}><QueueCover track={item} /><div className="queue-track-copy"><strong>{item.title}</strong><span>{item.artist || 'Unknown artist'}</span></div><time>{time(item.duration)}</time><GlassButton asChild size="sm" material="tinted"><button onClick={() => setManualQueue(items => items.filter((_, position) => position !== index))} aria-label={`Remove ${item.title} from queue`}><X size={16} /></button></GlassButton></div>) : <p className="queue-empty">Choose “Add to queue” on a track.</p>}</section><section><div className="queue-section-title"><h3>From {sourceLabel}</h3><span>{upcoming.length} remaining</span></div>{upcoming.map(item => <div className="queue-item collection" key={trackKey(item)}><QueueCover track={item} /><div className="queue-track-copy"><strong>{item.title}</strong><span>{item.artist || 'Unknown artist'}</span></div><time>{time(item.duration)}</time></div>)}{!upcoming.length && <p className="queue-empty">No more tracks in this cycle.</p>}</section></div></aside>}
     <div className="player">
-      <audio ref={audio} crossOrigin="anonymous" src={activeTrack ? trackUrl(activeTrack, 'media') : undefined} onTimeUpdate={event => setCurrent(event.currentTarget.currentTime)} onLoadedMetadata={event => setDuration(event.currentTarget.duration)} onEnded={() => advance(true)} onPause={() => setPlaying(false)} onError={() => { setPlaying(false); setAudioFailed(true) }} />
-      <div className="now"><div className="cover">{art && !artFailed ? <img src={art} alt="" onError={() => setArtFailed(true)} /> : <Music2 size={24} />}</div><div><strong>{activeTrack?.title || 'No track playing'}</strong><span>{audioFailed ? 'Track unavailable: check your connection' : activeTrack?.artist || 'Select a track'}</span></div></div>
+      <audio ref={audio} crossOrigin="anonymous" src={activeTrack ? trackUrl(activeTrack, 'media') : undefined} onTimeUpdate={event => setCurrent(event.currentTarget.currentTime)} onLoadedMetadata={event => setDuration(event.currentTarget.duration)} onEnded={() => advance(true)} onPlay={() => { setPlaying(true); enableVisualiser() }} onPause={() => setPlaying(false)} onError={() => { setPlaying(false); setAudioFailed(true) }} />
+      {playing && activeTrack && <AudioSpectrum analyser={analyser} playing className="player-spectrum" />}
+      <div className="now"><div className="cover">{art && !artFailed ? <img src={art} alt="" onError={() => setArtFailed(true)} /> : <Music2 size={24} />}</div><div><strong>{activeTrack?.title || 'No track playing'}</strong><span>{audioFailed ? 'Track unavailable: check your connection' : activeTrack ? (activeTrack.artist || 'Unknown artist') : 'Select a track'}</span></div></div>
       <div className="player-center">
-        <div className="transport"><GlassButtonGroup aria-label="Playback controls" size="lg" material="tinted" className="glass-transport bg-[var(--surface)] text-[var(--text)]"><GlassButtonGroupItem className={shuffle ? 'active' : ''} onClick={() => setShuffle(value => !value)} aria-label="Shuffle current collection" title="Shuffle" aria-pressed={shuffle}><Shuffle size={18} /></GlassButtonGroupItem><GlassButtonGroupItem onClick={previous} disabled={!activeTrack} aria-label="Previous"><SkipBack size={18} fill="currentColor" /></GlassButtonGroupItem><GlassButtonGroupItem className="transport-primary" onClick={event => { if (playing) toggle(); else playWithSweep(event.currentTarget, toggle) }} disabled={!activeTrack} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</GlassButtonGroupItem><GlassButtonGroupItem onClick={() => advance()} disabled={!activeTrack} aria-label="Next"><SkipForward size={18} fill="currentColor" /></GlassButtonGroupItem><GlassButtonGroupItem className={loop ? 'active' : ''} onClick={() => setLoop(value => !value)} aria-label="Loop current collection" title="Loop" aria-pressed={loop}><Repeat2 size={18} /></GlassButtonGroupItem></GlassButtonGroup></div>
+        <div className="transport"><GlassButtonGroup aria-label="Playback controls" size="lg" material="tinted" className="glass-transport bg-[var(--surface)] text-[var(--text)]"><GlassButtonGroupItem className={shuffle ? 'active' : ''} onClick={() => setShuffle(value => !value)} aria-label="Shuffle current collection" title="Shuffle" aria-pressed={shuffle}><Shuffle size={18} /></GlassButtonGroupItem><GlassButtonGroupItem onClick={previous} disabled={!activeTrack} aria-label="Previous"><SkipBack size={18} fill="currentColor" /></GlassButtonGroupItem><GlassButtonGroupItem className="transport-primary" onClick={toggle} disabled={!activeTrack} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</GlassButtonGroupItem><GlassButtonGroupItem onClick={() => advance()} disabled={!activeTrack} aria-label="Next"><SkipForward size={18} fill="currentColor" /></GlassButtonGroupItem><GlassButtonGroupItem className={loop ? 'active' : ''} onClick={() => setLoop(value => !value)} aria-label="Loop current collection" title="Loop" aria-pressed={loop}><Repeat2 size={18} /></GlassButtonGroupItem></GlassButtonGroup></div>
         <div className="seek"><span>{time(current)}</span><PlayerRange label="Seek position" value={current} max={duration || 1} displayValue={time(current)} onChange={seekTo} /><span>{time(duration || activeTrack?.duration)}</span></div>
       </div>
-      <div className="player-actions"><div className="volume"><Volume2 size={18} /><PlayerRange label="Volume" value={volume} max={1} step={.01} displayValue={`${Math.round(volume * 100)}%`} onChange={setPlayerVolume} /></div><GlassButton asChild size="sm" material="tinted"><button ref={fullscreenTrigger} className="fullscreen-trigger" onClick={() => void enterFullscreen()} aria-label="Open full-screen player" title="Full-screen player"><Maximize2 size={19} /></button></GlassButton><GlassButton asChild size="sm" material="tinted"><button ref={queueTrigger} className={`queue-trigger ${queueOpen ? 'active' : ''}`} onClick={() => setQueueOpen(value => !value)} aria-label="Show playback queue" aria-expanded={queueOpen} aria-controls="playback-queue" title="Playback queue"><ListMusic size={20} />{manualQueue.length > 0 && <span>{manualQueue.length}</span>}</button></GlassButton></div>
+      <div className="player-actions"><div className="volume"><Volume2 size={18} /><PlayerRange label="Volume" value={volume} max={1} step={.01} displayValue={`${Math.round(volume * 100)}%`} onChange={setPlayerVolume} /></div><GlassButton asChild size="sm" material="tinted"><button ref={fullscreenTrigger} className="fullscreen-trigger" onClick={() => void enterFullscreen()} disabled={!playing || !activeTrack} aria-label="Open full-screen player" title={playing && activeTrack ? 'Full-screen player' : 'Play a track to open full screen'}><Maximize2 size={19} /></button></GlassButton><GlassButton asChild size="sm" material="tinted"><button ref={queueTrigger} className={`queue-trigger ${queueOpen ? 'active' : ''}`} onClick={() => setQueueOpen(value => !value)} aria-label="Show playback queue" aria-expanded={queueOpen} aria-controls="playback-queue" title="Playback queue"><ListMusic size={20} />{manualQueue.length > 0 && <span>{manualQueue.length}</span>}</button></GlassButton></div>
     </div>
     {fullscreenError && !immersive && <div className="fullscreen-error" role="alert">{fullscreenError}</div>}
     {immersive && <ImmersivePlayer track={activeTrack} sourceLabel={sourceLabel} playing={playing} analyser={analyser} current={current} duration={duration} volume={volume} shuffle={shuffle} loop={loop} error={fullscreenError} onClose={() => void exitFullscreen()} onToggle={toggle} onPrevious={previous} onNext={() => advance()} onShuffle={() => setShuffle(value => !value)} onLoop={() => setLoop(value => !value)} onSeek={seekTo} onVolume={setPlayerVolume} />}

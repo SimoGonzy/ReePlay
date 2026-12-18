@@ -3,7 +3,6 @@ import { Music2, Pause, Play, Repeat2, Shuffle, SkipBack, SkipForward, Square, V
 import { trackUrl } from './tracks'
 import type { Track } from './types'
 import { GlassButton } from './components/liquid-glass/glass-button'
-import { playWithSweep } from './playSweep'
 
 export interface PlaybackStatus {
   playing: boolean
@@ -65,7 +64,7 @@ export default function RemotePlaybackPanel({ peerId, peerName, status, error, b
     <div className="remote-controls" aria-label={`Control playback on ${peerName}`}>
       <GlassButton size="sm" material="tinted" className={status?.shuffle ? 'active' : ''} disabled={!canControl || !fullControls || busy} onClick={() => void onControl('shuffle', status?.shuffle ? 0 : 1)} aria-label="Shuffle on sharing computer" aria-pressed={!!status?.shuffle} title="Shuffle"><Shuffle size={19} /></GlassButton>
       <GlassButton size="sm" material="tinted" disabled={!canControl || !fullControls || !hasTrack || busy} onClick={() => void onControl('previous')} aria-label="Previous on sharing computer" title="Previous"><SkipBack size={20} fill="currentColor" /></GlassButton>
-      <GlassButton size="sm" material="tinted" className="remote-play" disabled={!canControl || !fullControls || !hasTrack || busy} onClick={event => { if (status?.playing) void onControl('pause'); else playWithSweep(event.currentTarget, () => { void onControl('play') }) }} aria-label={status?.playing ? 'Pause on sharing computer' : 'Play on sharing computer'} title={status?.playing ? 'Pause' : 'Play'}>{status?.playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}</GlassButton>
+      <GlassButton size="sm" material="tinted" className="remote-play" disabled={!canControl || !fullControls || !hasTrack || busy} onClick={() => void onControl(status?.playing ? 'pause' : 'play')} aria-label={status?.playing ? 'Pause on sharing computer' : 'Play on sharing computer'} title={status?.playing ? 'Pause' : 'Play'}>{status?.playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}</GlassButton>
       <GlassButton size="sm" material="tinted" disabled={!canControl || !hasTrack || busy} onClick={() => void onControl('next')} aria-label="Next on sharing computer" title="Next"><SkipForward size={20} fill="currentColor" /></GlassButton>
       <GlassButton size="sm" material="tinted" className={status?.loop ? 'active' : ''} disabled={!canControl || !fullControls || busy} onClick={() => void onControl('loop', status?.loop ? 0 : 1)} aria-label="Loop on sharing computer" aria-pressed={!!status?.loop} title="Loop"><Repeat2 size={19} /></GlassButton>
       <GlassButton size="sm" material="tinted" disabled={!canControl || !hasTrack || busy} onClick={() => void onControl('stop')} aria-label="Stop on sharing computer" title="Stop"><Square size={17} fill="currentColor" /></GlassButton>

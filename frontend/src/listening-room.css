@@ -1,0 +1,93 @@
+/* The listening view shares one restrained glass language with the app frame. */
+.immersive-player {
+  grid-template-rows: 64px minmax(0, 1fr);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 48% 72%, #19314b 0%, #0c1828 48%, #080f1c 100%);
+  color: #f2f7ff;
+  --text: #f2f7ff;
+  --muted: #a9bed4;
+  --border: #c4deef38;
+  --surface: #152b40b8;
+  --selected: #add9f029;
+  --accent: #9dcaff;
+  --accent-text: #0c2036;
+}
+.immersive-player::before,.immersive-player::after,.immersive-motion-field { display: none; }
+.immersive-ambient { inset: -10%; z-index: 0; opacity: .25; mask-image: radial-gradient(ellipse at center,#000,transparent 76%); }
+.immersive-ambient img,.immersive-player.is-playing .immersive-ambient img { width: 120%; height: 120%; filter: blur(105px) saturate(.9); opacity: .42; animation: none; }
+.immersive-header { min-height: 64px; padding: 12px clamp(24px,4vw,70px); border-bottom: 1px solid #d5e8fb1b; }
+.immersive-header>span { color: #c8dff5; font-size: 11px; letter-spacing: .16em; }
+.immersive-exit { background: #d3ecff12; border: 1px solid #d5e8fb31; color: #eaf5ff; }
+.immersive-exit:hover { background: #d3ecff22; border-color: #d5e8fb6a; }
+.immersive-stage {
+  width: min(100%, 1480px);
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(110px,9vw,180px);
+  padding: clamp(24px,4vh,56px) clamp(36px,5vw,92px);
+  margin: 0 auto;
+  align-items: center;
+}
+.immersive-artwork { width: min(31vw,440px); max-width: 100%; margin: 0 auto; }
+.immersive-artwork::after { display: none; }
+.vinyl-disc,.vinyl-disc.is-spinning { top: 8%; right: -28%; width: 84%; border-width: 5px; animation-duration: 9s; animation-play-state: paused; }
+.vinyl-disc.is-spinning { animation-play-state: running; }
+.record-sleeve,.record-sleeve.is-playing,.record-sleeve img,.record-sleeve.is-playing img { border-radius: 6px; animation: none; }
+.record-sleeve { box-shadow: 0 24px 65px #000b,0 0 0 6px #dcefff16; }
+.record-sleeve.is-empty { background: #05080d; }
+.sleeve-stars span { animation-play-state: paused; }
+.sleeve-stars.is-playing span { animation-play-state: running; }
+.immersive-details { width: 100%; max-width: 670px; min-width: 0; }
+.immersive-details .eyebrow { color: #abd5ff; font-size: 11px; letter-spacing: .14em; }
+.immersive-details h1 { margin: 14px 0 6px; font-size: clamp(30px,3.2vw,52px); letter-spacing: -.04em; line-height: 1.08; }
+.immersive-details p { color: #b6cadd; font-size: clamp(15px,1.3vw,20px); }
+.immersive-wave { display: block; width: 100%; height: 82px; margin: 28px 0 16px; color: #edf7ff; opacity: .9; }
+.immersive-time { color: #b6cadd; }
+.immersive-controls { gap: clamp(6px,1.2vw,18px); margin: 22px 0 17px; }
+.immersive-controls button { width: 42px; height: 42px; color: #c1d5e8; }
+.immersive-controls button:hover:not(:disabled),.immersive-controls button.is-active { color: #f3f9ff; background: #d9efff20; transform: none; }
+.immersive-controls .immersive-play { width: 54px; height: 54px; border: 1px solid #d9efff50; background: #d9efff1f; color: #f3f9ff; box-shadow: none; }
+.immersive-controls .immersive-play:hover:not(:disabled) { background: #d9efff34; color: #fff; }
+.immersive-volume { color: #b6cadd; }
+
+/* A music-driven spectrum sits behind the controls only while playback runs. */
+:root[data-theme] .player { position: relative; isolation: isolate; }
+.player-spectrum { position: absolute; inset: 3px 0 0; width: 100%; height: calc(100% - 6px); z-index: 0; color: #e2f3ff; opacity: .31; pointer-events: none; mask-image: linear-gradient(90deg,transparent 0%,#000 11%,#000 89%,transparent 100%); }
+.player>.now,.player>.player-center,.player>.player-actions { position: relative; z-index: 1; }
+
+/* Search and import fields keep a neutral tint even over bright playlist themes. */
+.track-glass-search { color: #edf5ff; color-scheme: dark; background: transparent; }
+.track-glass-search [data-glass-host],.track-glass-search:hover [data-glass-host],.track-glass-search:focus-within [data-glass-host] { border: 1px solid #bddaff43; background-color: #14283db3; box-shadow: none; color: #edf5ff; }
+.track-glass-search input { color: #edf5ff!important; }
+:root[data-theme] .window-titlebar { flex-basis: 50px; }
+.window-titlebar-controls button { height: 49px; }
+:root[data-theme] .window-titlebar-space .toolbar { width: min(84%,1200px); height: 100%; margin: 0 auto; padding: 5px 0; gap: 9px; }
+.window-titlebar-space .toolbar-input { height: 40px; background: #14283db3!important; border-color: #bddaff43; color: #edf5ff; }
+.window-titlebar-space .toolbar-input input { color: #edf5ff; }
+.window-titlebar-space .toolbar button { height: 38px; min-height: 38px; padding-inline: 14px; }
+.main>.toolbar { min-height: 56px; padding-block: 6px; }
+.main>.toolbar .toolbar-input { height: 40px; background: #14283db3!important; color: #edf5ff; }
+.main>.toolbar button { height: 38px; min-height: 38px; }
+.desktop-frame .play-queue { top: 50px; }
+
+@media(max-width: 920px) {
+  .immersive-stage { gap: 80px; padding: 22px 38px; }
+  .immersive-artwork { width: min(31vw,300px); }
+  :root[data-theme] .window-titlebar-space .toolbar { width: 100%; }
+}
+@media(max-width: 800px) {
+  .immersive-player { grid-template-rows: 56px minmax(0,1fr); }
+  .immersive-header { min-height: 56px; padding-inline: 20px; }
+  .immersive-stage { grid-template-columns: 1fr; gap: 17px; overflow-y: auto; padding: 20px 24px 32px; }
+  .immersive-artwork { width: min(55vw,300px); }
+  .immersive-details { width: min(100%,560px); margin: 0 auto; text-align: center; }
+  .immersive-wave { height: 58px; margin: 16px 0 10px; }
+  .immersive-controls { margin: 12px 0 9px; }
+}
+@media(max-height: 700px) and (min-width: 801px) {
+  .immersive-artwork { width: min(28vw,360px); }
+  .immersive-stage { padding-block: 12px; }
+  .immersive-wave { height: 54px; margin-block: 14px 8px; }
+  .immersive-controls { margin-block: 10px; }
+}
