@@ -292,13 +292,10 @@ class Library:
             return folder
 
     def playlist_folder(self, playlist: str) -> Path:
-        if not isinstance(playlist, str):
-            raise ValueError("Invalid playlist.")
-        name = safe_name(playlist)
-        if (playlist != name
+        if (not isinstance(playlist, str) or playlist != safe_name(playlist)
                 or playlist in ("_singles", "tracks", ".", "..")):
             raise ValueError("Invalid playlist.")
-        folder = self.root / name
+        folder = self.root / playlist
         if folder.is_symlink() or folder.resolve().parent != self.root.resolve() or (folder / ".info").is_symlink():
             raise ValueError("Invalid playlist.")
         if not (folder / ".info").is_file():
