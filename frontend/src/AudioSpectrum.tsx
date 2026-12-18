@@ -9,6 +9,8 @@ interface Props {
 /** A transparent spectrum shared by the listening view and the player bar. */
 export default function AudioSpectrum({ analyser, playing, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const playingRef = useRef(playing)
+  playingRef.current = playing
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -23,6 +25,9 @@ export default function AudioSpectrum({ analyser, playing, className }: Props) {
     let frame = 0
     let lastDraw = 0
     let silentFrames = 0
+    let wasPlaying = playingRef.current
+    let pauseStartedAt: number | null = null
+    let pausedLevels: number[] = []
 
     const resize = () => {
       const bounds = canvas.getBoundingClientRect()
@@ -32,7 +37,6 @@ export default function AudioSpectrum({ analyser, playing, className }: Props) {
       canvas.width = Math.max(1, Math.round(width * ratio))
       canvas.height = Math.max(1, Math.round(height * ratio))
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
-      levels = []
     }
 
     const draw = (timestamp: number) => {
@@ -45,13 +49,26 @@ export default function AudioSpectrum({ analyser, playing, className }: Props) {
         ? Math.max(64, Math.min(210, Math.floor(width / 5.5)))
         : Math.max(48, Math.min(120, Math.floor(width / 7)))
       if (levels.length !== count) levels = Array(count).fill(0)
+      const active = playingRef.current
+      if (active !== wasPlaying) {
+        pauseStartedAt = active ? null : timestamp
+        pausedLevels = active ? [] : levels.slice()
+        wasPlaying = active
+      }
       const quiet = reducedMotion.matches || document.documentElement.dataset.reducedMotion === 'true'
-      const live = playing && !quiet && !!spectrum && analyser?.context.state === 'running'
+      const fade = compact && !active && pauseStartedAt !== null && !quiet
+        ? Math.max(0, 1 - (timestamp - pauseStartedAt) / 500)
+        : 0
+      if (compact && !active && fade === 0) {
+        context.clearRect(0, 0, width, height)
+        return
+      }
+      const live = active && !quiet && !!spectrum && analyser?.context.state === 'running'
       if (live) {
         analyser.getByteFrequencyData(spectrum)
         silentFrames = spectrum.some(value => value > 2) ? 0 : silentFrames + 1
       }
-      const fallback = playing && !quiet && (!live || silentFrames > 20)
+      const fallback = active && !quiet && (!live || silentFrames > 20)
 
       context.clearRect(0, 0, width, height)
       context.strokeStyle = getComputedStyle(canvas).color
@@ -59,7 +76,8 @@ export default function AudioSpectrum({ analyser, playing, className }: Props) {
         ? Math.max(2.4, Math.min(4.2, width / count * .52))
         : Math.max(1.5, Math.min(3.2, width / count * .31))
       context.lineCap = 'round'
-      const baseline = height * .82
+      // The compact spectrum rises from below the canvas, hiding each bar's origin.
+      const baseline = compact ? height + 2 : height * .82
       const binWidth = spectrum && analyser ? analyser.context.sampleRate / analyser.fftSize : 1
       const maxFrequency = Math.min(12000, analyser ? analyser.context.sampleRate * .46 : 12000)
 
@@ -77,10 +95,14 @@ export default function AudioSpectrum({ analyser, playing, className }: Props) {
           // A restrained fallback keeps the display alive when Web Audio is unavailable.
           level = .12 + .12 * Math.abs(Math.sin(timestamp * .003 + index * .29) * Math.sin(index * .11))
         }
-        levels[index] = Math.max(level, levels[index] * .77)
+        levels[index] = compact && !active
+          ? (pausedLevels[index] || 0) * fade
+          : Math.max(level, levels[index] * .77)
         const x = (index + .5) * width / count
-        const barHeight = 1.5 + levels[index] * height * .67
-        context.globalAlpha = quiet || !playing ? .22 : .3 + Math.min(.6, levels[index] * .75)
+        const barHeight = compact ? levels[index] * height * .75 : 1.5 + levels[index] * height * .67
+        context.globalAlpha = compact && !active
+          ? (.3 + Math.min(.6, levels[index] * .75)) * fade
+          : quiet || !active ? .22 : .3 + Math.min(.6, levels[index] * .75)
         context.beginPath()
         context.moveTo(x, baseline)
         context.lineTo(x, baseline - barHeight)
@@ -94,7 +116,7 @@ export default function AudioSpectrum({ analyser, playing, className }: Props) {
     observer.observe(canvas)
     frame = requestAnimationFrame(draw)
     return () => { cancelAnimationFrame(frame); observer.disconnect() }
-  }, [analyser, playing, className])
+  }, [analyser, className])
 
   return <canvas ref={canvasRef} className={className} aria-hidden="true" />
 }

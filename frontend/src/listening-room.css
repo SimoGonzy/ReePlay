@@ -53,7 +53,7 @@
 
 /* A music-driven spectrum sits behind the controls only while playback runs. */
 :root[data-theme] .player { position: relative; isolation: isolate; }
-.player-spectrum { position: absolute; inset: 3px 0 0; width: 100%; height: calc(100% - 6px); z-index: 0; color: #e2f3ff; opacity: .31; pointer-events: none; mask-image: linear-gradient(90deg,transparent 0%,#000 11%,#000 89%,transparent 100%); }
+.player-spectrum { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; color: #e2f3ff; opacity: .31; pointer-events: none; mask-image: linear-gradient(90deg,transparent 0%,#000 11%,#000 89%,transparent 100%); }
 .player>.now,.player>.player-center,.player>.player-actions { position: relative; z-index: 1; }
 
 /* Search and import fields keep a neutral tint even over bright playlist themes. */
