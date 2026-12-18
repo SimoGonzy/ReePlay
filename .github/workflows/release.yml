@@ -1,0 +1,97 @@
+name: Build ReePlay release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            config: '--config src-tauri/tauri.updater.conf.json'
+          - platform: ubuntu-22.04
+            config: '--config src-tauri/tauri.linux.conf.json --config src-tauri/tauri.updater.conf.json'
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: frontend/src-tauri -> target
+
+      - name: Check release version
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node scripts/verify-release-tag.mjs
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential file libayatana-appindicator3-dev libfuse2 libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf pkg-config librsvg2-dev xdg-utils gstreamer1.0-libav gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+
+      - name: Install Python dependencies (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .venv/Scripts/python -m pip install -r requirements.txt -r requirements-build.txt
+
+      - name: Install Python dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt -r requirements-build.txt
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build bundled Python engine
+        working-directory: frontend
+        run: npm run sidecar:build
+
+      - name: Prepare bundled download tools
+        working-directory: frontend
+        run: |
+          node scripts/prepare-windows-tools.mjs
+          node scripts/prepare-linux-tools.mjs
+
+      - name: Build signed installers and draft release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: frontend
+          tagName: ${{ github.ref_name }}
+          releaseName: ReePlay ${{ github.ref_name }}
+          releaseBody: 'ReePlay desktop release. Review the installers and replace these notes before publishing.'
+          releaseDraft: true
+          uploadUpdaterJson: true
+          args: ${{ matrix.config }}
+
+      - name: Add optional Linux menu installer
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp frontend/src-tauri/icons/128x128.png ReePlay.png
+          gh release upload "$GITHUB_REF_NAME" packaging/linux/install-appimage.sh ReePlay.png --clobber

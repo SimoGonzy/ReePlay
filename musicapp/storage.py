@@ -509,6 +509,19 @@ class Library:
             info["titolo"] = title.strip()[:120]
             self._save_info(folder, info)
 
+    def set_playlist_theme(self, playlist: str, theme_id: str | None) -> None:
+        if theme_id is not None and theme_id not in {"dark", "retro", "vaporwave", "memphis", "aero", "sunset"}:
+            if not re.fullmatch(r"plugin:[a-z0-9][a-z0-9_-]{0,63}", theme_id):
+                raise ValueError("Invalid playlist theme.")
+        with self._lock:
+            folder = self.playlist_folder(playlist)
+            info = self._info(folder)
+            if theme_id is None:
+                info.pop("theme_id", None)
+            else:
+                info["theme_id"] = theme_id
+            self._save_info(folder, info)
+
     def set_playlist_cover(self, playlist: str, data: bytes) -> None:
         folder = self.playlist_folder(playlist)
         if not data or len(data) > 4 * 1024 * 1024:

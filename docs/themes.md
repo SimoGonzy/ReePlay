@@ -1,6 +1,6 @@
 # ReePlay themes and plugins
 
-ReePlay starts with the **Dark** theme. Click the **palette** icon at the bottom of the sidebar to open the list and choose **Graphite 90**, **Vaporwave**, **Memphis Shapes**, **Stereo 2000**, **Coastal Sunset**, or a theme you installed. The selection is saved in the desktop window's `localStorage`. If the old Light theme or the previous default Graphite 90 was selected, this version switches to Dark on first launch. You can then select Graphite 90 again from the palette.
+ReePlay starts with the **Dark** theme. Open **Settings** at the bottom of the sidebar to choose **Graphite 90**, **Vaporwave**, **Memphis Shapes**, **Stereo 2000**, **Coastal Sunset**, or a theme you installed. The app-wide selection is saved in the desktop window's `localStorage`. Open a playlist and choose **Edit → Playlist theme** to give it its own theme. Choose **Use app theme** to remove that override. A missing custom theme falls back to the app-wide selection. If the old Light theme or the previous default Graphite 90 was selected, this version switches to Dark on first launch.
 
 Since 0.6.4, the shared controls draw their glass using the active theme's CSS colours. The navigation, import field, collection buttons, and player transport use the same structure across themes. The illustrated hero backgrounds remain theme-specific. See [Interface and accessibility](interface.md) for component and fallback details.
 
@@ -19,7 +19,7 @@ The previews below use fictional tracks and show the theme artwork at 1440×900.
 ## Installing a theme
 
 1. Copy a `.json` file into `~/Documents/ReePlay/themes/plugins/` for the installed desktop app, or into `themes/plugins/` in the source project.
-2. Restart ReePlay, then choose the theme from the **Theme** menu.
+2. Restart ReePlay, then choose the theme in **Settings** or in a playlist's **Edit** dialog.
 
 A ready-to-edit example is available in `themes/examples/ambra.json`. Copy it into the app's plugin folder and modify it. You can add example manifests to the repository to share them.
 

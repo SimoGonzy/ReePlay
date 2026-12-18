@@ -3,6 +3,7 @@ import { Copy, Minus, Square, X } from 'lucide-react'
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import iconUrl from '../app-icon.svg'
+import { Button } from '@ui-sdk/react/button'
 
 const appWindow = isTauri() ? getCurrentWindow() : null
 
@@ -36,7 +37,7 @@ export default function WindowFrame({ children }: { children: ReactNode }) {
   }
 
   const dragOrMaximize = (event: MouseEvent<HTMLElement>) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
+    if (event.button !== 0 || (event.target as HTMLElement).closest('button,input,textarea,select,form,[data-no-drag]')) return
     if (event.detail === 2) toggleMaximize()
     else void appWindow.startDragging().catch(() => undefined)
   }
@@ -44,11 +45,11 @@ export default function WindowFrame({ children }: { children: ReactNode }) {
   return <div className="desktop-frame">
     <header className="window-titlebar" onMouseDown={dragOrMaximize}>
       <div className="window-titlebar-brand"><img src={iconUrl} alt="" /><span>ReePlay</span></div>
-      <div className="window-titlebar-space" />
+      <div className="window-titlebar-space" id="window-titlebar-import" data-no-drag="" />
       <div className="window-titlebar-controls">
-        <button type="button" aria-label="Minimize" title="Minimize" onClick={() => void appWindow.minimize()}><Minus size={17} /></button>
-        <button type="button" aria-label={maximized ? 'Restore' : 'Maximize'} title={maximized ? 'Restore' : 'Maximize'} onClick={toggleMaximize}>{maximized ? <Copy size={14} /> : <Square size={14} />}</button>
-        <button type="button" className="window-titlebar-close" aria-label="Close" title="Close" onClick={() => void appWindow.close()}><X size={18} /></button>
+        <Button type="button" aria-label="Minimize" title="Minimize" onClick={() => void appWindow.minimize()}><Minus size={17} /></Button>
+        <Button type="button" aria-label={maximized ? 'Restore' : 'Maximize'} title={maximized ? 'Restore' : 'Maximize'} onClick={toggleMaximize}>{maximized ? <Copy size={14} /> : <Square size={14} />}</Button>
+        <Button type="button" className="window-titlebar-close" aria-label="Close" title="Close" onClick={() => void appWindow.close()}><X size={18} /></Button>
       </div>
     </header>
     {children}

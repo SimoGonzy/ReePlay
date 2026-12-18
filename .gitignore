@@ -46,6 +46,9 @@ build/
 dist-linux/
 dist-release/
 /INSTALLER/
+.github/modernize.runtime/
+*.key
+*.key.pub
 tests/
 config/
 # Release descriptions are prepared locally and attached to GitHub Releases.

@@ -11,6 +11,8 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-set-fullscreen",
     "core:window:allow-start-dragging",
+    "updater:default",
+    "process:allow-restart",
     "shell:allow-kill",
     {
       "identifier": "shell:allow-spawn",

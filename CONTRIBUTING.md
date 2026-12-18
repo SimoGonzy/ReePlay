@@ -17,7 +17,7 @@ ReePlay is a desktop app for Windows and Linux. The interface uses React/TypeScr
 
 The [local network guide](docs/rete-locale.md) describes the protocol and usage. The LAN API is separate from the local API. Keep its remote write surface limited to host-authorized playback commands; catalog and media access still require pairing.
 
-The [interface guide](docs/interface.md) maps the 0.6.4 UI controls to their source files. Glass components under `frontend/src/components/liquid-glass/` are included from the MIT-licensed Liquid Glass UI project; its license is preserved in that folder. Change their documented props and ReePlay's CSS rather than editing the component internals. Theme manifests remain data-only.
+The [interface guide](docs/interface.md) maps the 0.7.0 UI controls to their source files. Glass components under `frontend/src/components/liquid-glass/` are included from the MIT-licensed Liquid Glass UI project; its license is preserved in that folder. Change their documented props and ReePlay's CSS rather than editing the component internals. Theme manifests remain data-only. For a release, follow [Releases and in-app updates](docs/updates.md); never commit an updater private key or password.
 
 ## Setup and verification
 

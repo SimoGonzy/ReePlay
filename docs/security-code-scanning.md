@@ -1,6 +1,6 @@
-# Code scanning review (v0.6.3)
+# Code scanning review
 
-This review covers the 40 open Python alerts shown on the `main` branch on 11 December 2026. The alerts were raised against v0.6.2. A new scan of the v0.6.3 commit is required to determine which findings GitHub closes; this document does not claim that a local code change has already closed a remote alert.
+The v0.6.3 review covered the 40 open Python alerts shown on `main` on 11 December 2026. On 18 December 2026, the 46 remaining CodeQL alerts on `main`, all for `py/path-injection`, were reviewed and dismissed on GitHub as false positives with a reference to this document. The v0.7.0 pull request's 17 path alerts in changed `musicapp/storage.py` lines were among them. GitHub then showed **0 open code scanning alerts on `main`** and **4 of 4 successful pull request checks**. CodeQL analysis remains enabled; the dismissals record the assessment of these particular flows and do not disable the rule for new findings.
 
 ## Uncontrolled command line
 
@@ -16,21 +16,27 @@ In v0.6.3, startup enumerates private and link-local IPv4 addresses actually ass
 
 ## User-controlled paths
 
-The remaining **37 alerts** have the same rule, `py/path-injection`. They trace API inputs such as a playlist ID or track filename to file operations. They group as follows:
+The **46 reviewed alerts** have the same rule, `py/path-injection`. They trace API inputs such as a playlist ID or track filename to file operations, including validation operations such as `Path.resolve()` and `Path.is_symlink()`. They group as follows:
 
-| Area | Alert IDs | Path boundary |
+| Area | Reviewed alerts | Path boundary |
 | --- | --- | --- |
-| Library storage and export | #84, #83, #78–#60, #46, #44–#41, #26, #18–#16 | Playlist directories, SHA-256 track files, covers, metadata, ZIP output, and deletion |
-| Local HTTP API | #82, #10, #5 | Library cover, audio response, and export result |
-| File manager reveal | #81, #80 | Existing local track or playlist passed to the reveal helper |
-| LAN cover responses | #4, #3 | Cover file supplied to an authenticated peer |
+| Library storage and export | 36 | Playlist directories, SHA-256 track files, covers, metadata, ZIP output, and deletion |
+| Local HTTP API | 3 | Library cover, audio response, and export result |
+| File manager reveal | 5 | Existing local track or playlist passed to the reveal helper |
+| LAN cover responses | 2 | Cover file supplied to an authenticated peer |
 
-Track filenames are accepted only in the form `<64 lowercase hexadecimal characters>.mp3`; playlist IDs must be one sanitized direct child of the library root. `Library._canonical()`, `Library.playlist_folder()`, and the cover helpers reject links or resolved paths outside the allowed folders. Both HTTP APIs call these helpers before returning files. Many reported flows therefore show tainted strings reaching a file operation but do not show a working path traversal. A static analyzer may not recognize the checks in the called Python helpers.
+Track filenames are accepted only in the form `<64 lowercase hexadecimal characters>.mp3`; playlist IDs must be one sanitized direct child of the library root. `Library._canonical()`, `Library.playlist_folder()`, and the cover helpers reject links or resolved paths outside the allowed folders. The local HTTP API also checks the loopback client, Host, and Origin. The LAN API checks the paired device's credential before calling the library helpers. `reveal_in_file_manager()` verifies the resolved item again and uses platform file manager APIs rather than a shell command. The source-to-sink paths reviewed here do not establish a remote path traversal. CodeQL continues to report user-controlled strings at the path checks because it does not treat the application's custom validation as a sanitizer.
 
 The review also found places worth tightening independently of alert count. `_unused_path()` now rejects path components even if a future caller forgets to sanitize a title. Playlist metadata access checks that the folder is a direct library child. Canonical track lookup rejects a substituted `tracks` directory. Deleting a playlist removes only the enumerated, validated metadata and cover files instead of recursively removing a directory; deletion of a linked or unexpected entry fails. Track sidecars are checked before removing audio or playlist references. The reveal helper enforces its own library boundary rather than relying solely on its caller.
 
-The library is a local, user-writable directory, so an attacker with the same user's filesystem access can still race changes to files and folders between validation and use. The application does not promise to isolate music from other processes running as that user. The security boundary addressed here is remote and web-origin input: those clients cannot choose arbitrary filesystem paths through the public routes. Keep `content/`, `config/network/`, and downloaded ZIPs out of the public repository.
+The library is a local, user-writable directory, so an attacker with the same user's filesystem access can still race changes to files and folders between validation and use. The application does not promise to isolate music from other processes running as that user. The security boundary addressed here is remote and web-origin input: those clients cannot choose arbitrary filesystem paths through the public routes. Keep `content/`, `config/network/`, and downloaded ZIPs out of the public repository. Review each alert's flow before dismissing it as a false positive; do not suppress the path-injection rule for the entire project.
+
+### v0.7.0 follow-up
+
+The 17 path alerts on pull request #2 pointed to checks in `storage.py` (`Path.is_symlink()`, `Path.resolve()`, and access to a playlist's `.info` file). The checked paths are built only after a playlist ID matches its sanitized single-component form or a track filename matches the fixed SHA-256 MP3 pattern. The same validation is used by the local API, authenticated LAN responses, and file-manager reveal. No request path that escaped the library root was reproduced. After the corresponding alerts were dismissed on GitHub, the pull request check changed from failing to passing without disabling CodeQL.
+
+The review did find a separate path-handling bug in `server.py`: the local media helper decoded URL segments a second time after the HTTP framework had parsed them. This could reinterpret a literal `%2F` inside an otherwise valid playlist name. The extra decoding was removed, so the helper passes the exact parsed segment to `Library.track_file()`. Local regressions cover literal percent names, traversal strings, and encoded filenames. This correction is separate from the dismissed CodeQL path alerts.
 
 ## Verification
 
-The focused local regressions cover traversal-style names, links, direct-child playlist validation, canonical track references, rejection of wildcard and unassigned bind addresses, loopback sharing, occupied-port fallback, and paired-client authorization. The Windows sidecar smoke test checks FFmpeg, ZIP export, and deletion. The Linux package smoke test also connects to the HTTPS listener through its bound private address. Windows Explorer selection and folder opening were checked in a desktop session; an isolated process without desktop access returned `Access denied` for the same shell calls. A real two-computer LAN session and the graphical Linux file manager remain useful post-install checks.
+The focused local regressions cover traversal-style names, links, direct-child playlist validation, canonical track references, literal percent names, rejection of wildcard and unassigned bind addresses, loopback sharing, occupied-port fallback, and paired-client authorization. On 18 December 2026, the local, gitignored `tests/` suite (`python -m unittest discover -s tests -p 'test_*.py'`) passed 47 tests; nine link and junction cases were skipped because the sandboxed Windows session lacks the required filesystem privileges. The frontend production build passed. The Windows sidecar smoke test checks FFmpeg, ZIP export, and deletion. The Linux package smoke test also connects to the HTTPS listener through its bound private address. Windows Explorer selection and folder opening were checked in a desktop session; an isolated process without desktop access returned `Access denied` for the same shell calls. A real two-computer LAN session and the graphical Linux file manager remain useful post-install checks.

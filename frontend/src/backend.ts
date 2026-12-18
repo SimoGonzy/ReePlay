@@ -1,9 +1,17 @@
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { join, resourceDir } from '@tauri-apps/api/path'
-import { Command } from '@tauri-apps/plugin-shell'
+import { Command, type Child } from '@tauri-apps/plugin-shell'
 
 let backendOrigin = ''
+let backendChild: Child | null = null
+
+export async function stopDesktopBackend(): Promise<void> {
+  const child = backendChild
+  backendChild = null
+  backendOrigin = ''
+  if (child) await child.kill()
+}
 
 export function apiUrl(path: string): string {
   return `${backendOrigin}${path}`
@@ -41,6 +49,7 @@ export async function startDesktopBackend(): Promise<void> {
     command.on('close', () => reject(new Error('The music engine closed before startup.')))
   })
   const child = await command.spawn()
+  backendChild = child
   try {
     const port = await Promise.race([
       announcedPort,
@@ -56,7 +65,7 @@ export async function startDesktopBackend(): Promise<void> {
       await new Promise(resolve => setTimeout(resolve, 250))
     }
   } catch (error) {
-    await child.kill()
+    await stopDesktopBackend()
     throw error
   }
 
@@ -65,12 +74,12 @@ export async function startDesktopBackend(): Promise<void> {
     await currentWindow.onCloseRequested(event => {
       event.preventDefault()
       void Promise.race([
-        child.kill(),
+        stopDesktopBackend(),
         new Promise<void>(resolve => setTimeout(resolve, 2000)),
       ]).finally(() => currentWindow.destroy()).catch(() => undefined)
     })
   } catch (error) {
-    await child.kill()
+    await stopDesktopBackend()
     throw error
   }
 }
