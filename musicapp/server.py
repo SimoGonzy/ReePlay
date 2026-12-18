@@ -3,7 +3,6 @@
 import os
 import shutil
 from pathlib import Path
-from urllib.parse import unquote
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -459,8 +458,6 @@ def start_download(job_id: str):
 
 
 def _media_path(playlist: str, filename: str) -> Path:
-    filename = unquote(filename)
-    playlist = unquote(playlist)
     try:
         return library.track_file(playlist, filename)
     except ValueError:
