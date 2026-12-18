@@ -16,6 +16,15 @@ Existing 0.6.x installations need **one manual installation of 0.7.0**. Earlier 
 
 Tauri uses a private key to sign update packages and a public key embedded in the app to verify them. The public key is in `frontend/src-tauri/tauri.conf.json`. **Never commit or share the private key or its password.** Back both up outside this repository. Losing the private key prevents already installed versions from accepting future updates without another manual installation.
 
+The maintainer generates this key pair locally; GitHub and Tauri do not supply a reusable private key. Before the first signed release, run the Tauri CLI from `frontend`, writing the key outside the checkout. For example, in Windows PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.tauri" | Out-Null
+npx tauri signer generate -w "$HOME\.tauri\reeplay-updater.key"
+```
+
+Choose a password and copy the generated `.key.pub` value into `plugins.updater.pubkey` in `tauri.conf.json`. Store the `.key` file and password securely outside the checkout. The configured public key and the private key used by GitHub Actions must belong to the same pair. If the private key is lost after release, existing installations cannot accept a replacement key through the updater.
+
 In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**. Add:
 
 1. `TAURI_SIGNING_PRIVATE_KEY`: the complete text of the `.key` file, including its comment line.

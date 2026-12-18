@@ -16,7 +16,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI1MjM5QUU4REE3NENBRUIKUldUcnluVGE2Sm9qdFd5bTFJR29SVm9DQmVGa0ZTeHhHcmswenYvSTBhYXJmVTN5UjZGTDNObXgK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE4MzcxMzA3MEJBRTU1RUMKUldUc1ZhNExCeE0zcUtreCtPb2hXQWlhc2RrUHZaaUt0NTR4dnNRSXVWY1FvUEM3YW16ekVKeGQK",
       "endpoints": ["https://github.com/SimoGonzy/ReePlay/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
