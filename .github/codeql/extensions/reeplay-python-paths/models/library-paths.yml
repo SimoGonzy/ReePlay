@@ -1,0 +1,11 @@
+extensions:
+  - addsTo:
+      pack: codeql/python-all
+      extensible: barrierModel
+    data:
+      # Only path-injection flows are stopped. The returned name has no path
+      # separators, drive marker, control characters, or parent component.
+      - ["musicapp.storage", "Member[safe_name].ReturnValue", "path-injection"]
+      # This method returns a direct library child after checking its name,
+      # resolved parent, link state, and playlist metadata file.
+      - ["musicapp.storage", "Member[Library].Member[playlist_folder].ReturnValue", "path-injection"]
