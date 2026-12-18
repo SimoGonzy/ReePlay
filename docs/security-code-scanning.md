@@ -1,6 +1,6 @@
 # Code scanning review
 
-The v0.6.3 review covered the 40 open Python alerts shown on `main` on 11 December 2026. On 18 December 2026, `main` shows **46 open CodeQL alerts**, all for `py/path-injection`. The v0.7.0 pull request has a failing CodeQL check for 17 of those path flows in changed `musicapp/storage.py` lines. This document records the source-to-sink review; it does not mark a GitHub alert as fixed or change CodeQL's result.
+The v0.6.3 review covered the 40 open Python alerts shown on `main` on 11 December 2026. On 18 December 2026, the 46 remaining CodeQL alerts on `main`, all for `py/path-injection`, were reviewed and dismissed on GitHub as false positives with a reference to this document. The v0.7.0 pull request's 17 path alerts in changed `musicapp/storage.py` lines were among them. GitHub then showed **0 open code scanning alerts on `main`** and **4 of 4 successful pull request checks**. CodeQL analysis remains enabled; the dismissals record the assessment of these particular flows and do not disable the rule for new findings.
 
 ## Uncontrolled command line
 
@@ -16,9 +16,9 @@ In v0.6.3, startup enumerates private and link-local IPv4 addresses actually ass
 
 ## User-controlled paths
 
-The current **46 alerts** have the same rule, `py/path-injection`. They trace API inputs such as a playlist ID or track filename to file operations, including validation operations such as `Path.resolve()` and `Path.is_symlink()`. They group as follows:
+The **46 reviewed alerts** have the same rule, `py/path-injection`. They trace API inputs such as a playlist ID or track filename to file operations, including validation operations such as `Path.resolve()` and `Path.is_symlink()`. They group as follows:
 
-| Area | Open alerts | Path boundary |
+| Area | Reviewed alerts | Path boundary |
 | --- | --- | --- |
 | Library storage and export | 36 | Playlist directories, SHA-256 track files, covers, metadata, ZIP output, and deletion |
 | Local HTTP API | 3 | Library cover, audio response, and export result |
@@ -33,9 +33,9 @@ The library is a local, user-writable directory, so an attacker with the same us
 
 ### v0.7.0 follow-up
 
-The 17 path alerts on pull request #2 point to checks in `storage.py` (`Path.is_symlink()`, `Path.resolve()`, and access to a playlist's `.info` file). The checked paths are built only after a playlist ID matches its sanitized single-component form or a track filename matches the fixed SHA-256 MP3 pattern. The same validation is used by the local API, authenticated LAN responses, and file-manager reveal. No request path that escaped the library root was reproduced. These alerts remain open until CodeQL recognizes the guards or each flow is reviewed and dismissed on GitHub; a successful Python analysis job alone does not clear the PR security check.
+The 17 path alerts on pull request #2 pointed to checks in `storage.py` (`Path.is_symlink()`, `Path.resolve()`, and access to a playlist's `.info` file). The checked paths are built only after a playlist ID matches its sanitized single-component form or a track filename matches the fixed SHA-256 MP3 pattern. The same validation is used by the local API, authenticated LAN responses, and file-manager reveal. No request path that escaped the library root was reproduced. After the corresponding alerts were dismissed on GitHub, the pull request check changed from failing to passing without disabling CodeQL.
 
-The review did find a separate path-handling bug in `server.py`: the local media helper decoded URL segments a second time after the HTTP framework had parsed them. This could reinterpret a literal `%2F` inside an otherwise valid playlist name. The extra decoding was removed, so the helper passes the exact parsed segment to `Library.track_file()`. Local regressions cover literal percent names, traversal strings, and encoded filenames. This correction does not claim to resolve the existing CodeQL path alerts.
+The review did find a separate path-handling bug in `server.py`: the local media helper decoded URL segments a second time after the HTTP framework had parsed them. This could reinterpret a literal `%2F` inside an otherwise valid playlist name. The extra decoding was removed, so the helper passes the exact parsed segment to `Library.track_file()`. Local regressions cover literal percent names, traversal strings, and encoded filenames. This correction is separate from the dismissed CodeQL path alerts.
 
 ## Verification
 
